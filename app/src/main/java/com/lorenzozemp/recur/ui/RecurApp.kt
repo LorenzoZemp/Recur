@@ -1,5 +1,6 @@
 package com.lorenzozemp.recur.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,6 +53,10 @@ import com.lorenzozemp.recur.ui.paper.NavigationToolbar
 import com.lorenzozemp.recur.ui.paper.PaperScreen
 import com.lorenzozemp.recur.ui.paper.RecurTab
 import com.lorenzozemp.recur.ui.paper.ScreenTitle
+import com.lorenzozemp.recur.ui.settings.PrivacyScreen
+import com.lorenzozemp.recur.ui.settings.SettingsActions
+import com.lorenzozemp.recur.ui.settings.SettingsScreen
+import com.lorenzozemp.recur.ui.spending.SpendingScreen
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 
 /**
@@ -65,6 +70,7 @@ import com.lorenzozemp.recur.ui.theme.RecurDimens
 fun RecurApp(viewModel: RecurViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(RecurTab.Home) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     val snackbars = remember { SnackbarHostState() }
 
     // Coming back to the app may mean a new day or a revoked permission.
@@ -92,8 +98,33 @@ fun RecurApp(viewModel: RecurViewModel) {
                     onDelete = viewModel::delete,
                     onAdd = viewModel::presentAdd,
                 )
-                // Placeholders until each destination is built.
-                else -> ScreenTitle(stringResource(tab.labelRes), Modifier.padding(horizontal = RecurDimens.space6))
+                RecurTab.Spending -> SpendingScreen(
+                    state = state,
+                    contentPadding = listPadding,
+                    onOpen = viewModel::presentDetail,
+                )
+                RecurTab.Settings -> {
+                    // Privacy is the one screen pushed on top of a destination.
+                    BackHandler(enabled = showPrivacy) { showPrivacy = false }
+                    if (showPrivacy) {
+                        PrivacyScreen(contentPadding = listPadding, onBack = { showPrivacy = false })
+                    } else {
+                        SettingsScreen(
+                            state = state,
+                            contentPadding = listPadding,
+                            actions = SettingsActions(
+                                onSortOrder = viewModel::setSortOrder,
+                                onAppearance = viewModel::setAppearance,
+                                onWallpaperColors = viewModel::setUseWallpaperColors,
+                                onReminders = { viewModel.setRemindersEnabled(it) },
+                                onDismissSystemSettingsOffer = viewModel::dismissSystemSettingsOffer,
+                                onOpenPrivacy = { showPrivacy = true },
+                            ),
+                        )
+                    }
+                }
+                // Placeholder until the calendar is built.
+                RecurTab.Calendar -> ScreenTitle(stringResource(tab.labelRes), Modifier.padding(horizontal = RecurDimens.space6))
             }
         }
 
@@ -116,7 +147,11 @@ fun RecurApp(viewModel: RecurViewModel) {
         val navigationLabel = stringResource(R.string.main_navigation)
         NavigationToolbar(
             selected = tab,
-            onSelect = { tab = it },
+            onSelect = {
+                // Tapping Settings again, or leaving it, returns it to its first screen.
+                showPrivacy = false
+                tab = it
+            },
             onAdd = viewModel::presentAdd,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

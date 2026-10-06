@@ -6,9 +6,12 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 private val RecurShapes = Shapes(
@@ -25,21 +28,30 @@ val LocalRecurDarkTheme = staticCompositionLocalOf { false }
 /**
  * Recur's fixed brand theme on Material 3 Expressive.
  *
- * The colours do not follow the wallpaper: dynamic colour is an opt-in
- * setting added later, because the paper and olive are the app's identity.
+ * The paper and olive are the app's identity, so the colours only follow
+ * the wallpaper when the person turns that on in Settings.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RecurTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    useWallpaperColors: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
+    val colorScheme = when {
+        // Opt-in only. The system builds this palette from the wallpaper.
+        useWallpaperColors && darkTheme -> dynamicDarkColorScheme(context)
+        useWallpaperColors -> dynamicLightColorScheme(context)
+        darkTheme -> RecurDarkColors
+        else -> RecurLightColors
+    }
     CompositionLocalProvider(
         LocalRecurDarkTheme provides darkTheme,
         LocalRecurExtraColors provides if (darkTheme) RecurDarkExtraColors else RecurLightExtraColors,
     ) {
         MaterialExpressiveTheme(
-            colorScheme = if (darkTheme) RecurDarkColors else RecurLightColors,
+            colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),
             shapes = RecurShapes,
             typography = RecurTypography,

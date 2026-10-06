@@ -56,6 +56,73 @@
     <!-- Snackbar after deleting. %1$s is the subscription name. -->
     <string name="subscription_deleted">%1$s deleted</string>
 
+    <!-- Spending -->
+    <string name="spending_title">Spending</string>
+    <string name="spending_projected_per_year">Projected per year</string>
+    <!-- %1$s and %2$s are amounts of money. -->
+    <string name="spending_month_and_day">%1$s per month · %2$s per day</string>
+    <plurals name="spending_across_paid">
+        <item quantity="one">Across %d paid subscription</item>
+        <item quantity="other">Across %d paid subscriptions</item>
+    </plurals>
+    <!-- One subscription that hasn't started: its yearly cost, then a short start date. -->
+    <string name="spending_upcoming_one">%1$s per year starting %2$s</string>
+    <plurals name="spending_upcoming_many">
+        <item quantity="one">%1$s per year from %2$d upcoming subscription</item>
+        <item quantity="other">%1$s per year from %2$d upcoming subscriptions</item>
+    </plurals>
+    <string name="spending_cost_breakdown">Cost breakdown</string>
+    <string name="spending_per_year">%1$s per year</string>
+    <!-- %1$s is a percentage such as "18%". -->
+    <string name="spending_share">%1$s of projected spending</string>
+    <string name="spending_starting">Starting %1$s</string>
+    <string name="spending_upcoming_spoken">Starting %1$s, %2$s per year, not included in projected spending yet</string>
+    <string name="spending_empty">Paid subscriptions will appear here when they begin.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_preferences">Preferences</string>
+    <string name="settings_sort_by">Sort by</string>
+    <string name="sort_next_payment">Next payment</string>
+    <string name="sort_oldest_first">Oldest first</string>
+    <string name="sort_price_descending">Cost: high to low</string>
+    <string name="sort_price_ascending">Cost: low to high</string>
+    <string name="sort_name_ascending">Name: A to Z</string>
+    <string name="sort_name_descending">Name: Z to A</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="appearance_system">System</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="settings_wallpaper_colors">Wallpaper colours</string>
+    <string name="settings_wallpaper_colors_note">Replaces the paper with colours from your wallpaper</string>
+    <string name="settings_reminders">Renewal reminders</string>
+    <string name="settings_reminders_note">Schedules are set per subscription</string>
+    <string name="settings_about">About Recur</string>
+    <string name="settings_stored_on_device">Stored on this device</string>
+    <string name="settings_no_account">No account, advertising, or analytics</string>
+    <!-- %1$s is the version number. -->
+    <string name="settings_signature">Lorenzo Zemp · Recur %1$s\nMade with care in Melbourne</string>
+    <string name="notifications_off_title">Notifications are off</string>
+    <string name="notifications_off_message">Allow notifications for Recur in system settings to turn renewal reminders on.</string>
+    <string name="notifications_open_settings">Open settings</string>
+
+    <!-- Privacy -->
+    <string name="privacy_title">Privacy</string>
+    <string name="action_back">Back</string>
+    <string name="privacy_headline">Your data stays yours</string>
+    <string name="privacy_summary">Recur works without an account and keeps your subscription information on this device.</string>
+    <string name="privacy_details">The details</string>
+    <string name="privacy_device_title">On this device</string>
+    <string name="privacy_device_body">Subscriptions and preferences are stored on this phone and are never sent to a server.</string>
+    <string name="privacy_design_title">Private by design</string>
+    <string name="privacy_design_body">Recur has no account system, advertising, or analytics.</string>
+    <string name="privacy_reminders_title">Local reminders</string>
+    <string name="privacy_reminders_body">Renewal reminders are scheduled on this phone, and only when you turn them on.</string>
+    <string name="privacy_backup_title">Backups</string>
+    <string name="privacy_backup_body">Recur is left out of Google cloud backups. Your data moves only when you copy this phone directly to a new one.</string>
+    <string name="privacy_delete_title">Deleting data</string>
+    <string name="privacy_delete_body">Swipe a subscription to delete it, or use Delete in its details. Uninstalling Recur removes everything.</string>
+
     <!-- Detail sheet -->
     <string name="detail_started">Started</string>
     <string name="detail_next_payment">Next payment</string>

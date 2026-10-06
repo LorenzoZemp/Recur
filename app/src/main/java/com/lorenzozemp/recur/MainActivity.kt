@@ -1,11 +1,14 @@
 package com.lorenzozemp.recur
 
 import android.os.Bundle
+import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lorenzozemp.recur.data.AppAppearance
@@ -28,7 +31,15 @@ class MainActivity : ComponentActivity() {
                 AppAppearance.Light -> false
                 AppAppearance.Dark -> true
             }
-            RecurTheme(darkTheme = darkTheme) {
+            // The status and navigation bar icons follow the app's theme, not the
+            // phone's: choosing Dark here on a light phone would otherwise leave
+            // dark icons on dark paper.
+            DisposableEffect(darkTheme) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose { }
+            }
+            RecurTheme(darkTheme = darkTheme, useWallpaperColors = state.preferences.useWallpaperColors) {
                 RecurApp(viewModel)
             }
         }

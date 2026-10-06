@@ -79,6 +79,7 @@ import com.lorenzozemp.recur.ui.RecurUiState
 import com.lorenzozemp.recur.ui.messageRes
 import com.lorenzozemp.recur.ui.paper.EmojiHero
 import com.lorenzozemp.recur.ui.paper.GroupLabel
+import com.lorenzozemp.recur.ui.paper.MenuValue
 import com.lorenzozemp.recur.ui.paper.SegmentGroup
 import com.lorenzozemp.recur.ui.paper.SegmentPosition
 import com.lorenzozemp.recur.ui.paper.SegmentRow
@@ -339,54 +340,6 @@ private fun DraftTextField(
             }
         },
     )
-}
-
-/** The current choice in a row, in the accent colour, opening a menu of the others. */
-@Composable
-private fun <T> MenuValue(
-    label: String,
-    selected: T,
-    options: List<T>,
-    @StringRes titleRes: (T) -> Int,
-    onSelect: (T) -> Unit,
-    enabled: Boolean = true,
-) {
-    var isOpen by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
-    val selectedTitle = stringResource(titleRes(selected))
-    Box {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(RecurDimens.radiusChip))
-                .clickable(enabled = enabled, role = Role.DropdownList) { isOpen = true }
-                .heightIn(min = 40.dp)
-                .padding(start = RecurDimens.space3)
-                .alpha(if (enabled) 1f else 0.38f)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = label
-                    stateDescription = selectedTitle
-                },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(selectedTitle, style = RecurType.titleMedium, color = colors.primary)
-            Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null, tint = colors.primary)
-        }
-        DropdownMenu(
-            expanded = isOpen,
-            onDismissRequest = { isOpen = false },
-            containerColor = colors.surfaceContainerHigh,
-        ) {
-            for (option in options) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(titleRes(option)), style = RecurType.bodyLarge) },
-                    onClick = { isOpen = false; onSelect(option) },
-                    trailingIcon = if (option == selected) {
-                        { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colors.primary) }
-                    } else null,
-                )
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

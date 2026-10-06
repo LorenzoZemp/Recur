@@ -134,4 +134,47 @@ class RecurAppTest {
         field("Name").assert(hasText("Spotify"))
         assertEquals(1, repository.subscriptions.value.size)
     }
+
+    @Test fun spendingShowsEachShareAndUpcomingSubscriptionsSeparately() {
+        launch(
+            testSubscription(name = "Netflix", price = 20.0, startDate = date(2025, 3, 18)),
+            testSubscription(name = "Spotify", price = 10.0, startDate = date(2025, 3, 8)),
+            testSubscription(name = "Later", price = 5.0, startDate = date(2026, 10, 28)),
+        )
+        compose.onNodeWithContentDescription("Spending").performClick()
+
+        compose.onNodeWithContentDescription("Projected per year").assert(
+            stateDescriptionContains("$360.00, $30.00 per month · $0.99 per day, Across 2 paid subscriptions, $60.00 per year starting 28 Oct")
+        )
+        compose.onNode(hasContentDescription("Netflix") and stateDescriptionContains("$240.00 per year, 67% of projected spending")).assertExists()
+        compose.onNode(hasContentDescription("Spotify") and stateDescriptionContains("33% of projected spending")).assertExists()
+        compose.onNode(hasContentDescription("Later") and stateDescriptionContains("not included in projected spending yet")).performClick()
+        compose.onNodeWithText("Paid so far").assertIsDisplayed()
+    }
+
+    @Test fun changingTheSortOrderInSettingsReordersHome() {
+        launch(
+            testSubscription(name = "Bravo", price = 50.0, startDate = date(2026, 1, 8)),
+            testSubscription(name = "Alpha", price = 5.0, startDate = date(2026, 1, 20)),
+        )
+        fun rowTops() = listOf("Alpha", "Bravo").associateWith { row(it).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue("Bravo renews first, so it leads", rowTops().getValue("Bravo") < rowTops().getValue("Alpha"))
+
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNode(hasContentDescription("Sort by") and stateDescriptionContains("Next payment")).performClick()
+        compose.onNodeWithText("Name: A to Z").performClick()
+        compose.onNodeWithContentDescription("Home").performClick()
+
+        assertTrue("Alpha leads by name", rowTops().getValue("Alpha") < rowTops().getValue("Bravo"))
+    }
+
+    @Test fun privacyOpensFromSettingsAndBackReturns() {
+        launch()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Stored on this device").performClick()
+        compose.onNodeWithText("Your data stays yours").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Renewal reminders").assertIsDisplayed()
+    }
 }
