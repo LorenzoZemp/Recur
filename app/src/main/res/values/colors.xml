@@ -4,4 +4,6 @@
     <color name="paper_surface">#F1E8D8</color>
     <!-- Accent on reminder notifications: the design system's light-theme primary. -->
     <color name="recur_olive">#5E6A48</color>
+    <!-- Launcher icon background: the paper colour, the same in light and dark. -->
+    <color name="icon_background">#F1E8D8</color>
 </resources>

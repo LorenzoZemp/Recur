@@ -6,19 +6,26 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -116,7 +123,7 @@ private fun ToolbarDestination(tab: RecurTab, isSelected: Boolean, onClick: () -
     )
     // The icons have no visible label, so a long press shows the name.
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
@@ -144,5 +151,57 @@ private fun ToolbarDestination(tab: RecurTab, isSelected: Boolean, onClick: () -
                 )
             }
         }
+    }
+}
+
+/**
+ * The same four destinations down the side, for tablets, unfolded phones and
+ * landscape. The add button moves to the bottom corner on these layouts.
+ */
+@Composable
+fun RecurNavigationRail(selected: RecurTab, onSelect: (RecurTab) -> Unit, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
+    NavigationRail(modifier = modifier, containerColor = colors.surfaceContainer) {
+        // Centred vertically, where a thumb holding the edge of a tablet rests.
+        Spacer(Modifier.weight(1f))
+        for (tab in RecurTab.entries) {
+            val isSelected = tab == selected
+            NavigationRailItem(
+                selected = isSelected,
+                onClick = {
+                    if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onSelect(tab)
+                },
+                icon = { Icon(painterResource(if (isSelected) tab.selectedIcon else tab.icon), contentDescription = null) },
+                label = { Text(stringResource(tab.labelRes)) },
+                colors = NavigationRailItemDefaults.colors(
+                    indicatorColor = colors.secondaryContainer,
+                    selectedIconColor = colors.onSecondaryContainer,
+                    selectedTextColor = colors.onSurface,
+                    unselectedIconColor = colors.onSurfaceVariant,
+                    unselectedTextColor = colors.onSurfaceVariant,
+                ),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+/** The add button on its own, used beside the rail on wide layouts. */
+@Composable
+fun AddFab(onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    FloatingActionButton(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onAdd()
+        },
+        modifier = modifier,
+        shape = RoundedCornerShape(RecurDimens.radiusCell),
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+    ) {
+        Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.action_add_subscription))
     }
 }

@@ -46,7 +46,6 @@
     <!-- Shown when nothing else is due this month. %1$s name, %2$s price, %3$s date. -->
     <string name="home_next_payment">Next: %1$s · %2$s on %3$s</string>
     <string name="home_no_paid_renewals">No paid renewals scheduled</string>
-    <string name="home_nothing_else_due">Nothing else due</string>
     <string name="home_all_subscriptions">All subscriptions</string>
     <string name="home_empty">Add a subscription to start tracking recurring payments.</string>
     <!-- Frequency and next payment date in a row, such as "Monthly · 8 Oct". -->

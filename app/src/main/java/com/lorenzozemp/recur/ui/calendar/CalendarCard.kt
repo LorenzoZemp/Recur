@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -353,7 +354,10 @@ private fun DayCell(
     ) {
         Column(
             modifier = Modifier
-                .size(width = 44.dp, height = RecurDimens.calendarCell)
+                // As wide as the column allows, up to a full 48dp square target.
+                .fillMaxWidth()
+                .widthIn(max = RecurDimens.calendarCell)
+                .height(RecurDimens.calendarCell)
                 .clip(shape)
                 .background(if (isSelected) colors.primary else Color.Transparent)
                 // Today is marked by a ring as well as by the selection, never by colour alone.
@@ -513,7 +517,8 @@ private fun MonthTotals(
 private fun Total(label: String, value: String, alignment: Alignment.Horizontal) {
     Column(horizontalAlignment = alignment) {
         Text(label, style = RecurType.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = RecurType.headlineSmallEmphasized, maxLines = 1)
+        // Two lines allowed: at large text sizes "9 payments" wraps rather than losing its noun.
+        Text(value, style = RecurType.headlineSmallEmphasized, maxLines = 2)
     }
 }
 
@@ -524,7 +529,8 @@ private fun CardHandle(isMinimized: Boolean, onToggle: () -> Unit, modifier: Mod
     Box(
         modifier = modifier
             .width(96.dp)
-            .height(32.dp)
+            // A full 48dp target, even though the bar itself is only 4dp tall.
+            .height(RecurDimens.tapMin)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

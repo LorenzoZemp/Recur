@@ -180,7 +180,19 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 
 /** Runs after a restart, an app update, or a clock or time-zone change. */
 class ReminderRestoreReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = context.syncReminders(goAsync())
+    override fun onReceive(context: Context, intent: Intent) {
+        // This receiver has to be reachable by the system, so ignore anything
+        // that isn't one of the events it was registered for.
+        if (intent.action !in handledActions) return
+        context.syncReminders(goAsync())
+    }
+
+    private val handledActions = setOf(
+        Intent.ACTION_BOOT_COMPLETED,
+        Intent.ACTION_MY_PACKAGE_REPLACED,
+        Intent.ACTION_TIME_CHANGED,
+        Intent.ACTION_TIMEZONE_CHANGED,
+    )
 }
 
 private fun Context.syncReminders(pending: BroadcastReceiver.PendingResult) {

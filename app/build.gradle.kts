@@ -23,8 +23,11 @@ android {
     buildTypes {
         release {
             optimization {
+                // Shrinks and optimises the whole app together. The template
+                // limited this to library packages, which left Recur's own
+                // classes pointing at Kotlin internals the shrinker had hidden,
+                // and the release build crashed on launch.
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }

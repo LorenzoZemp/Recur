@@ -1,6 +1,5 @@
 package com.lorenzozemp.recur.ui.paper
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -41,7 +40,7 @@ fun <T> MenuValue(
     label: String,
     selected: T,
     options: List<T>,
-    @StringRes titleRes: (T) -> Int,
+    titleRes: (T) -> Int,
     onSelect: (T) -> Unit,
     enabled: Boolean = true,
 ) {

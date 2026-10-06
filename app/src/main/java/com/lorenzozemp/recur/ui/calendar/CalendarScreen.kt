@@ -16,8 +16,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,8 +44,8 @@ import com.lorenzozemp.recur.ui.paper.ScreenTitle
 import com.lorenzozemp.recur.ui.paper.SectionHeader
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
-import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 
 /** Everything the calendar can ask the view model to do. */
@@ -69,8 +72,18 @@ fun CalendarScreen(
     val snapshot = calendar.snapshot
     val dates = remember(state.environment.locale) { DateFormats(state.environment.locale) }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val paymentDays = snapshot.paymentDays
+
+    // Counts taps on Today. Scrolling from an effect, rather than from the tap,
+    // means it runs against this month's list even when Today was pressed
+    // while browsing another month.
+    var todayRequests by remember { mutableIntStateOf(0) }
+    LaunchedEffect(todayRequests, snapshot.month) {
+        if (todayRequests == 0 || snapshot.month != YearMonth.from(state.today)) return@LaunchedEffect
+        val index = paymentDays.indexOfFirst { it.date == snapshot.nextPaymentDay?.date }
+        listState.animateScrollToItem(if (index >= 0) HEADER_ITEMS + index else 0)
+        todayRequests = 0
+    }
 
     LazyColumn(modifier = modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
         item(key = "title") {
@@ -84,12 +97,9 @@ fun CalendarScreen(
                     onClick = {
                         actions.onToday()
                         // The minimised card has no selected day to show, so Today
-                        // brings the next payment into view instead.
-                        if (calendar.isMinimized) {
-                            val next = state.calendar.snapshot.nextPaymentDay
-                            val index = paymentDays.indexOfFirst { it.date == next?.date }
-                            scope.launch { listState.animateScrollToItem(if (index >= 0) HEADER_ITEMS + index else 0) }
-                        }
+                        // brings the next payment into view instead. The scroll waits
+                        // for the month to change first (see the effect below).
+                        if (calendar.isMinimized) todayRequests++
                     },
                     modifier = Modifier.padding(top = RecurDimens.space5),
                 ) {
