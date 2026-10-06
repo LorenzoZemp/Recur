@@ -1,6 +1,110 @@
 <resources>
     <string name="app_name">Recur</string>
 
+    <!-- Destinations. Read by TalkBack and shown as tooltips; the toolbar itself is icon-only. -->
+    <string name="tab_home">Home</string>
+    <string name="tab_spending">Spending</string>
+    <string name="tab_calendar">Calendar</string>
+    <string name="tab_settings">Settings</string>
+    <string name="main_navigation">Main</string>
+
+    <!-- Shared actions -->
+    <string name="action_add_subscription">Add subscription</string>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+    <string name="action_save">Save</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_delete_subscription">Delete subscription</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_ok">OK</string>
+    <string name="action_change">Change</string>
+
+    <!-- Payment frequencies -->
+    <string name="frequency_weekly">Weekly</string>
+    <string name="frequency_fortnightly">Fortnightly</string>
+    <string name="frequency_monthly">Monthly</string>
+    <string name="frequency_quarterly">Quarterly</string>
+    <string name="frequency_half_yearly">Half-yearly</string>
+    <string name="frequency_yearly">Yearly</string>
+
+    <!-- Home -->
+    <string name="home_title">Subscriptions</string>
+    <!-- %1$s is the last day of this month, such as "31 October". -->
+    <string name="home_due_by">Due by %1$s</string>
+    <plurals name="scheduled_payments">
+        <item quantity="one">%d scheduled payment</item>
+        <item quantity="other">%d scheduled payments</item>
+    </plurals>
+    <plurals name="subscription_count">
+        <item quantity="one">%d subscription</item>
+        <item quantity="other">%d subscriptions</item>
+    </plurals>
+    <!-- %1$s is a payment count ("6 scheduled payments"), %2$s a subscription count ("6 subscriptions"). -->
+    <string name="home_due_summary">%1$s across %2$s</string>
+    <!-- Shown when nothing else is due this month. %1$s name, %2$s price, %3$s date. -->
+    <string name="home_next_payment">Next: %1$s · %2$s on %3$s</string>
+    <string name="home_no_paid_renewals">No paid renewals scheduled</string>
+    <string name="home_nothing_else_due">Nothing else due</string>
+    <string name="home_all_subscriptions">All subscriptions</string>
+    <string name="home_empty">Add a subscription to start tracking recurring payments.</string>
+    <!-- Frequency and next payment date in a row, such as "Monthly · 8 Oct". -->
+    <string name="row_frequency_and_date">%1$s · %2$s</string>
+    <!-- TalkBack: frequency, full next payment date, price. -->
+    <string name="row_state_description">%1$s, next payment %2$s, %3$s</string>
+    <!-- Snackbar after deleting. %1$s is the subscription name. -->
+    <string name="subscription_deleted">%1$s deleted</string>
+
+    <!-- Detail sheet -->
+    <string name="detail_started">Started</string>
+    <string name="detail_next_payment">Next payment</string>
+    <string name="detail_paid_so_far">Paid so far</string>
+
+    <!-- Editor -->
+    <string name="editor_add_title">Add subscription</string>
+    <string name="editor_edit_title">Edit subscription</string>
+    <string name="editor_name">Name</string>
+    <string name="editor_billing_details">Billing details</string>
+    <!-- %1$s is a currency code such as AUD. -->
+    <string name="editor_price">Price (%1$s)</string>
+    <string name="editor_start_date">Start date</string>
+    <string name="editor_frequency">Frequency</string>
+    <string name="editor_reminder">Reminder</string>
+    <string name="editor_remind_me">Remind me</string>
+    <string name="editor_reminder_time">Time</string>
+    <string name="editor_reminders_off_note">Turn on renewal reminders in Settings to edit this schedule.</string>
+    <string name="editor_next_payment">Next payment</string>
+    <!-- %1$s is a full date such as "6 November 2026". -->
+    <string name="editor_next_payment_sentence">Your next payment will be %1$s.</string>
+    <!-- TalkBack name for the emoji on the editor. %1$s is the emoji itself. -->
+    <string name="editor_icon_description">Icon, %1$s</string>
+    <string name="editor_discard_title">Discard changes?</string>
+    <string name="editor_discard_message">What you have typed will not be saved.</string>
+    <string name="editor_discard_confirm">Discard</string>
+    <string name="editor_discard_keep">Keep editing</string>
+    <string name="error_name_required">Enter a subscription name.</string>
+    <string name="error_name_too_long">Subscription names can contain up to %1$d characters.</string>
+    <string name="error_invalid_price">Enter a valid price using your region’s decimal separator.</string>
+    <string name="error_price_out_of_range">Enter a price between 0 and %1$s.</string>
+    <string name="error_invalid_emoji">Choose an emoji.</string>
+
+    <!-- Reminder timing -->
+    <string name="reminder_off">Off</string>
+    <string name="reminder_payment_day">Payment day</string>
+    <string name="reminder_one_day_before">1 day before</string>
+    <string name="reminder_three_days_before">3 days before</string>
+    <string name="reminder_one_week_before">1 week before</string>
+
+    <!-- Emoji picker -->
+    <string name="emoji_picker_title">Choose emoji</string>
+
+    <!-- Problems -->
+    <string name="issue_title">Something went wrong</string>
+    <string name="issue_save_failed">Recur could not save that change. Nothing was lost; please try again.</string>
+    <string name="issue_delete_failed">Recur could not delete that subscription. Please try again.</string>
+    <string name="issue_reminder_failed">Your change was saved, but Recur could not update its reminders.</string>
+
     <!-- Emoji picker categories -->
     <string name="emoji_category_all">All</string>
     <string name="emoji_category_entertainment">Entertainment</string>

@@ -35,6 +35,11 @@ android {
     buildFeatures {
         compose = true
     }
+    // Fakes and fixtures used by both the JVM tests and the on-device UI tests.
+    sourceSets {
+        getByName("test").kotlin.srcDir("src/sharedTest/java")
+        getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
+    }
 }
 
 ksp {

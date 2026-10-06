@@ -4,47 +4,32 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import com.lorenzozemp.recur.ui.paper.PaperScreen
-import com.lorenzozemp.recur.ui.theme.RecurDimens
+import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lorenzozemp.recur.data.AppAppearance
+import com.lorenzozemp.recur.ui.RecurApp
+import com.lorenzozemp.recur.ui.RecurViewModel
 import com.lorenzozemp.recur.ui.theme.RecurTheme
-import com.lorenzozemp.recur.ui.theme.RecurType
 
 class MainActivity : ComponentActivity() {
+    private val viewModel: RecurViewModel by viewModels {
+        (application as RecurApplication).container.viewModelFactory
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            RecurTheme {
-                // Placeholder until the Home screen lands: it proves the paper,
-                // the type scale and the rounded money face are wired up.
-                PaperScreen {
-                    Column(
-                        modifier = Modifier
-                            .safeDrawingPadding()
-                            .padding(horizontal = RecurDimens.space6, vertical = RecurDimens.space7)
-                    ) {
-                        Text("Subscriptions", style = RecurType.headlineLargeEmphasized)
-                        Text(
-                            "Due by 31 October",
-                            style = RecurType.labelMediumEmphasized,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = RecurDimens.space7, bottom = RecurDimens.space3),
-                        )
-                        Text("$0.00", style = RecurType.displayMedium)
-                        Text(
-                            "Add a subscription to start tracking recurring payments.",
-                            style = RecurType.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = RecurDimens.space2),
-                        )
-                    }
-                }
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            val darkTheme = when (state.preferences.appearance) {
+                AppAppearance.System -> isSystemInDarkTheme()
+                AppAppearance.Light -> false
+                AppAppearance.Dark -> true
+            }
+            RecurTheme(darkTheme = darkTheme) {
+                RecurApp(viewModel)
             }
         }
     }

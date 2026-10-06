@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Debug builds only: fills the app with sample subscriptions for screenshots. -->
+        <receiver
+            android:name=".DebugSeedReceiver"
+            android:exported="true" />
+    </application>
+
+</manifest>
