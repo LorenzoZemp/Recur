@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lorenzozemp.recur.domain.Subscription
@@ -176,5 +178,72 @@ class RecurAppTest {
 
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Renewal reminders").assertIsDisplayed()
+    }
+
+    private fun day(label: String) = compose.onNodeWithContentDescription(label)
+
+    private fun openCalendar() {
+        launch(
+            testSubscription(name = "Spotify", price = 13.99, startDate = date(2025, 3, 8)),
+            testSubscription(name = "Netflix", price = 22.99, startDate = date(2025, 3, 18)),
+        )
+        compose.onNodeWithContentDescription("Calendar").performClick()
+    }
+
+    @Test fun theCalendarOpensAsAMonthOverviewAndExpandsToTheGrid() {
+        openCalendar()
+
+        // Minimised: the dot overview, and every payment in the month by day.
+        compose.onNodeWithContentDescription("Calendar overview")
+            .assert(stateDescriptionContains("Payments on 8 October, 18 October"))
+        compose.onNodeWithContentDescription("Displayed month summary").assert(stateDescriptionContains("2 payments, $36.98"))
+        compose.onNodeWithText("Thu, 8 Oct").assertIsDisplayed()
+        compose.onNode(hasContentDescription("Netflix") and stateDescriptionContains("Payment 20, $22.99, Upcoming")).assertExists()
+
+        compose.onNodeWithContentDescription("Expand calendar").performClick()
+
+        // Expanded: today is selected, and tapping a day shows only that day's payments.
+        day("Today, Tuesday 6 October").assertIsSelected()
+        compose.onNodeWithText("No payments on this day.").assertIsDisplayed()
+        day("Thursday 8 October").assert(stateDescriptionContains("1 payment")).performClick()
+        day("Thursday 8 October").assertIsSelected()
+        compose.onNode(hasContentDescription("Spotify") and stateDescriptionContains("Payment 20, $13.99, Upcoming")).performClick()
+        compose.onNodeWithText("Paid so far").assertIsDisplayed()
+    }
+
+    @Test fun browsingMonthsClearsTheSelectionAndTodayReturns() {
+        openCalendar()
+        compose.onNodeWithContentDescription("Expand calendar").performClick()
+
+        compose.onNodeWithContentDescription("Next month").performClick()
+        compose.onNodeWithContentDescription("November 2026").assertIsDisplayed()
+        compose.onNodeWithText("Select a day to see its payments.").assertIsDisplayed()
+
+        compose.onNodeWithText("Today").performClick()
+        compose.onNodeWithContentDescription("October 2026").assertIsDisplayed()
+        day("Today, Tuesday 6 October").assertIsSelected()
+    }
+
+    @Test fun minimisingKeepsTheSelectedDayForWhenTheCardExpandsAgain() {
+        openCalendar()
+        compose.onNodeWithContentDescription("Expand calendar").performClick()
+        day("Sunday 18 October").performClick()
+
+        compose.onNodeWithContentDescription("Minimise calendar").performClick()
+        compose.onNodeWithText("Thu, 8 Oct").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Expand calendar").performClick()
+        day("Sunday 18 October").assertIsSelected()
+        compose.onNodeWithText("Sunday 18 October").assertIsDisplayed()
+    }
+
+    @Test fun draggingTheHandleUpMinimisesTheCard() {
+        openCalendar()
+        compose.onNodeWithContentDescription("Expand calendar").performClick()
+
+        compose.onNodeWithContentDescription("Minimise calendar").performTouchInput { swipeUp(startY = centerY, endY = centerY - 600f) }
+
+        compose.onNodeWithContentDescription("Expand calendar").assertExists()
+        compose.onNodeWithText("Thu, 8 Oct").assertIsDisplayed()
     }
 }

@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lorenzozemp.recur.R
+import com.lorenzozemp.recur.ui.calendar.CalendarActions
+import com.lorenzozemp.recur.ui.calendar.CalendarScreen
 import com.lorenzozemp.recur.ui.detail.DetailSheetContent
 import com.lorenzozemp.recur.ui.editor.DiscardChangesDialog
 import com.lorenzozemp.recur.ui.editor.EditorActions
@@ -52,7 +54,6 @@ import com.lorenzozemp.recur.ui.home.HomeScreen
 import com.lorenzozemp.recur.ui.paper.NavigationToolbar
 import com.lorenzozemp.recur.ui.paper.PaperScreen
 import com.lorenzozemp.recur.ui.paper.RecurTab
-import com.lorenzozemp.recur.ui.paper.ScreenTitle
 import com.lorenzozemp.recur.ui.settings.PrivacyScreen
 import com.lorenzozemp.recur.ui.settings.SettingsActions
 import com.lorenzozemp.recur.ui.settings.SettingsScreen
@@ -123,8 +124,17 @@ fun RecurApp(viewModel: RecurViewModel) {
                         )
                     }
                 }
-                // Placeholder until the calendar is built.
-                RecurTab.Calendar -> ScreenTitle(stringResource(tab.labelRes), Modifier.padding(horizontal = RecurDimens.space6))
+                RecurTab.Calendar -> CalendarScreen(
+                    state = state,
+                    contentPadding = listPadding,
+                    actions = CalendarActions(
+                        onMoveMonth = viewModel::moveCalendarMonth,
+                        onSelectDate = viewModel::selectCalendarDate,
+                        onMinimizedChange = viewModel::setCalendarMinimized,
+                        onToday = viewModel::showCalendarToday,
+                        onOpen = viewModel::presentDetail,
+                    ),
+                )
             }
         }
 

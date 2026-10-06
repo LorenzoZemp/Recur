@@ -123,6 +123,37 @@
     <string name="privacy_delete_title">Deleting data</string>
     <string name="privacy_delete_body">Swipe a subscription to delete it, or use Delete in its details. Uninstalling Recur removes everything.</string>
 
+    <!-- Calendar -->
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_this_month">This month</string>
+    <string name="calendar_scheduled">Scheduled</string>
+    <plurals name="payment_count">
+        <item quantity="one">%d payment</item>
+        <item quantity="other">%d payments</item>
+    </plurals>
+    <string name="calendar_no_payments_day">No payments on this day.</string>
+    <string name="calendar_no_payments_month">No payments this month.</string>
+    <string name="calendar_select_day_title">Select a day</string>
+    <string name="calendar_select_day_body">Select a day to see its payments.</string>
+    <!-- Under a payment's name: which payment it is, then whether it has happened. -->
+    <string name="calendar_payment_status">Payment %1$d · %2$s</string>
+    <string name="calendar_paid">Paid</string>
+    <string name="calendar_upcoming">Upcoming</string>
+    <!-- TalkBack: payment number, amount, status. -->
+    <string name="calendar_payment_spoken">Payment %1$d, %2$s, %3$s</string>
+    <!-- TalkBack name for today's cell. %1$s is the date. -->
+    <string name="calendar_today_label">Today, %1$s</string>
+    <string name="calendar_no_scheduled_payments">No scheduled payments</string>
+    <string name="calendar_minimize">Minimise calendar</string>
+    <string name="calendar_expand">Expand calendar</string>
+    <string name="calendar_overview">Calendar overview</string>
+    <!-- TalkBack: the days with payments, such as "3 October, 12 October". -->
+    <string name="calendar_payments_on">Payments on %1$s</string>
+    <string name="calendar_month_summary">Displayed month summary</string>
+
     <!-- Detail sheet -->
     <string name="detail_started">Started</string>
     <string name="detail_next_payment">Next payment</string>
