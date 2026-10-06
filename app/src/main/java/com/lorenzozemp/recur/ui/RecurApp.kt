@@ -117,7 +117,7 @@ fun RecurApp(viewModel: RecurViewModel) {
                                 onSortOrder = viewModel::setSortOrder,
                                 onAppearance = viewModel::setAppearance,
                                 onWallpaperColors = viewModel::setUseWallpaperColors,
-                                onReminders = { viewModel.setRemindersEnabled(it) },
+                                onReminders = viewModel::setRemindersEnabled,
                                 onDismissSystemSettingsOffer = viewModel::dismissSystemSettingsOffer,
                                 onOpenPrivacy = { showPrivacy = true },
                             ),

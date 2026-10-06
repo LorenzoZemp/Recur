@@ -1,0 +1,25 @@
+<!-- The Recur mark (orbit arrow around a tracking dot) in one colour, for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="820"
+    android:viewportHeight="820">
+  <group
+      android:translateX="50"
+      android:translateY="50">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M671.37,540.73C589.95,682.03 423.96,750.91 266.67,708.68C109.37,666.46 0,523.65 0,360.5C0,197.35 109.37,54.54 266.67,12.32C423.96,-29.91 589.95,38.97 671.37,180.27L592.82,225.7C531.93,120.03 407.78,68.51 290.14,100.09C172.5,131.67 90.7,238.48 90.7,360.5C90.7,482.52 172.5,589.33 290.14,620.91C407.78,652.49 531.93,600.97 592.82,495.3C605.34,473.56 633.08,466.12 654.77,478.67C676.46,491.21 683.9,519 671.37,540.73Z" />
+    <group
+        android:pivotX="629.88"
+        android:pivotY="223.34"
+        android:rotation="7">
+      <path
+          android:fillColor="@android:color/white"
+          android:pathData="M579.45,265.16L688.42,297.24C697.54,299.93 706.64,292.92 706.36,283.41L703.15,171.17C702.82,159.78 689.77,153.53 680.7,160.41L574.94,240.58C565.79,247.52 568.43,261.92 579.45,265.16Z" />
+    </group>
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M251,360a109,109 0 1,0 218,0a109,109 0 1,0 -218,0Z" />
+  </group>
+</vector>

@@ -2,4 +2,6 @@
 <resources>
     <!-- Window background shown before Compose draws; matches the paper so launch doesn't flash. -->
     <color name="paper_surface">#F1E8D8</color>
+    <!-- Accent on reminder notifications: the design system's light-theme primary. -->
+    <color name="recur_olive">#5E6A48</color>
 </resources>

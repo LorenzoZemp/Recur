@@ -1,7 +1,12 @@
 package com.lorenzozemp.recur.ui.settings
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.core.content.ContextCompat
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.data.AppAppearance
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
@@ -55,7 +61,8 @@ class SettingsActions(
     val onSortOrder: (SubscriptionSortOrder) -> Unit,
     val onAppearance: (AppAppearance) -> Unit,
     val onWallpaperColors: (Boolean) -> Unit,
-    val onReminders: (Boolean) -> Unit,
+    /** Enabled, whether notification permission is granted, and whether Android would ask again. */
+    val onReminders: (enabled: Boolean, permissionGranted: Boolean, canAskAgain: Boolean) -> Unit,
     val onDismissSystemSettingsOffer: () -> Unit,
     val onOpenPrivacy: () -> Unit,
 )
@@ -72,6 +79,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val preferences = state.preferences
+    val onRemindersSwitch = rememberReminderSwitchHandler(actions.onReminders)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -114,7 +122,7 @@ fun SettingsScreen(
                 )
                 RecurSwitch(
                     checked = state.reminders.isOn,
-                    onCheckedChange = actions.onReminders,
+                    onCheckedChange = onRemindersSwitch,
                     label = stringResource(R.string.settings_reminders),
                     // Held still while permission and scheduling are being sorted out.
                     enabled = !state.reminders.isChanging,
@@ -152,6 +160,32 @@ fun SettingsScreen(
 
     if (state.reminders.offerSystemSettings) {
         NotificationsOffDialog(actions.onDismissSystemSettingsOffer)
+    }
+}
+
+/**
+ * Turning reminders on needs notification permission first. Android shows
+ * its prompt at most twice; after that only system settings can grant it,
+ * which is what "can ask again" being false means.
+ */
+@Composable
+private fun rememberReminderSwitchHandler(
+    onReminders: (enabled: Boolean, permissionGranted: Boolean, canAskAgain: Boolean) -> Unit,
+): (Boolean) -> Unit {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val permission = Manifest.permission.POST_NOTIFICATIONS
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val canAskAgain = activity?.shouldShowRequestPermissionRationale(permission) == true
+        onReminders(true, granted, canAskAgain)
+    }
+    return { enabled ->
+        val granted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        when {
+            !enabled -> onReminders(false, true, true)
+            granted -> onReminders(true, true, true)
+            else -> launcher.launch(permission)
+        }
     }
 }
 

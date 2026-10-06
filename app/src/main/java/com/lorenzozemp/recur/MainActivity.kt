@@ -1,6 +1,8 @@
 package com.lorenzozemp.recur
 
 import android.os.Bundle
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -15,6 +17,7 @@ import com.lorenzozemp.recur.data.AppAppearance
 import com.lorenzozemp.recur.ui.RecurApp
 import com.lorenzozemp.recur.ui.RecurViewModel
 import com.lorenzozemp.recur.ui.theme.RecurTheme
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     private val viewModel: RecurViewModel by viewModels {
@@ -24,6 +27,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Opened from a reminder before the app was running.
+        if (savedInstanceState == null) openSubscriptionFrom(intent)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val darkTheme = when (state.preferences.appearance) {
@@ -43,5 +48,26 @@ class MainActivity : ComponentActivity() {
                 RecurApp(viewModel)
             }
         }
+    }
+
+    /** A reminder was tapped while the app was already open. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openSubscriptionFrom(intent)
+    }
+
+    private fun openSubscriptionFrom(intent: Intent?) {
+        val id = intent?.getStringExtra(EXTRA_SUBSCRIPTION_ID) ?: return
+        runCatching { UUID.fromString(id) }.getOrNull()?.let(viewModel::openFromReminder)
+    }
+
+    companion object {
+        private const val EXTRA_SUBSCRIPTION_ID = "subscriptionId"
+
+        /** The intent a reminder notification uses to open Recur on one subscription. */
+        fun openSubscriptionIntent(context: Context, id: UUID): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_SUBSCRIPTION_ID, id.toString())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

@@ -8,7 +8,9 @@ import com.lorenzozemp.recur.domain.Subscription
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.lorenzozemp.recur.domain.ReminderTime
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * Replaces everything with the six sample subscriptions from the design
@@ -17,7 +19,9 @@ import java.time.LocalDate
  * This file lives in the debug source set, so it is not part of a release
  * build. Run it with:
  * adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver
- * Add `--ez clear true` to end with an empty app instead.
+ * Add `--ez clear true` to end with an empty app instead, or
+ * `--ei reminderInMinutes 2` to add a subscription due today whose reminder
+ * is that many minutes away, for checking notifications.
  */
 class DebugSeedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -26,6 +30,17 @@ class DebugSeedReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             repository.all().forEach { repository.delete(it.id) }
             if (!intent.getBooleanExtra("clear", false)) samples.forEach { repository.save(it) }
+            val minutes = intent.getIntExtra("reminderInMinutes", -1)
+            if (minutes >= 0) {
+                val time = LocalTime.now().plusMinutes(minutes.toLong())
+                repository.save(
+                    Subscription(
+                        name = "Reminder test", frequency = PaymentFrequency.Monthly, emoji = "🔔", price = 1.0,
+                        startDate = LocalDate.now(), reminderTime = ReminderTime(time.hour, time.minute),
+                    )
+                )
+            }
+            (context.applicationContext as RecurApplication).container.reminderScheduler.syncFromStorage()
             pending.finish()
         }
     }

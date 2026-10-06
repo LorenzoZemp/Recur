@@ -330,6 +330,26 @@ class RecurViewModelTest {
         assertFalse(viewModel.state.value.reminders.offerSystemSettings)
     }
 
+    @Test fun aMutedChannelWithPermissionGrantedAlsoOffersSystemSettings() = runTest {
+        val viewModel = viewModel()
+        reminders.permitted = false
+
+        viewModel.setRemindersEnabled(true, permissionGranted = true)
+
+        assertFalse(preferences.preferences.value.remindersEnabled)
+        assertTrue(viewModel.state.value.reminders.offerSystemSettings)
+    }
+
+    @Test fun aReminderTappedAtAColdStartOpensOnceTheDataHasLoaded() = runTest {
+        val subscription = testSubscription(name = "Spotify", startDate = date(2025, 3, 8))
+        repository.subscriptions.value = listOf(subscription)
+        val viewModel = viewModel()
+
+        viewModel.openFromReminder(subscription.id)
+
+        assertEquals(subscription, (viewModel.state.value.sheet as SheetState.Detail).subscription)
+    }
+
     @Test fun aSchedulingFailureLeavesTheSettingOffAndReportsIt() = runTest {
         val viewModel = viewModel()
         reminders.failNext = true

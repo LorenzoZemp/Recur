@@ -13,7 +13,11 @@ import com.lorenzozemp.recur.data.RecurDatabase
 import com.lorenzozemp.recur.data.RoomSubscriptionRepository
 import com.lorenzozemp.recur.data.SubscriptionRepository
 import com.lorenzozemp.recur.data.SystemEnvironmentSource
-import com.lorenzozemp.recur.reminders.NoReminders
+import com.lorenzozemp.recur.reminders.AlarmReminderScheduler
+import com.lorenzozemp.recur.reminders.PrefsReminderStateStore
+import com.lorenzozemp.recur.reminders.ReminderEngine
+import com.lorenzozemp.recur.reminders.SystemReminderAlarms
+import com.lorenzozemp.recur.reminders.SystemReminderNotifier
 import com.lorenzozemp.recur.reminders.ReminderScheduling
 import com.lorenzozemp.recur.ui.RecurViewModel
 
@@ -23,12 +27,25 @@ import com.lorenzozemp.recur.ui.RecurViewModel
  * is given it, which is also what lets tests pass in fakes.
  */
 class AppContainer(context: Context) {
-    private val database by lazy { RecurDatabase.create(context) }
+    private val context = context.applicationContext
+
+    private val database by lazy { RecurDatabase.create(this.context) }
 
     val repository: SubscriptionRepository by lazy { RoomSubscriptionRepository(database.subscriptions()) }
-    val preferences: PreferencesStore by lazy { DataStorePreferencesStore(context) }
-    val environment: EnvironmentSource by lazy { SystemEnvironmentSource(context) }
-    val reminders: ReminderScheduling by lazy { NoReminders }
+    val preferences: PreferencesStore by lazy { DataStorePreferencesStore(this.context) }
+    val environment: EnvironmentSource by lazy { SystemEnvironmentSource(this.context) }
+    val reminderScheduler: AlarmReminderScheduler by lazy {
+        AlarmReminderScheduler(
+            engine = ReminderEngine(
+                alarms = SystemReminderAlarms(context),
+                notifier = SystemReminderNotifier(context),
+                store = PrefsReminderStateStore(context),
+            ),
+            repository = repository,
+            preferences = preferences,
+        )
+    }
+    val reminders: ReminderScheduling get() = reminderScheduler
 
     val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {
         initializer {

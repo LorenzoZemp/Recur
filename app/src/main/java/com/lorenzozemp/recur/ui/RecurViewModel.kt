@@ -189,6 +189,17 @@ class RecurViewModel(
         }
     }
 
+    /**
+     * Opens a subscription from a tapped reminder. At a cold start the
+     * database hasn't been read yet, so this waits for the first load.
+     */
+    fun openFromReminder(id: UUID) {
+        viewModelScope.launch {
+            state.first { it.isLoaded }
+            presentDetail(id)
+        }
+    }
+
     fun presentEdit(id: UUID) {
         val subscription = state.value.subscription(id) ?: return
         val draft = SubscriptionDraft.from(subscription, state.value.environment.locale)
@@ -367,7 +378,9 @@ class RecurViewModel(
             if (revision != reminderToggleRevision) return@launch
             when {
                 result.isFailure -> reportIssue(RecurIssue.ReminderFailed)
-                enabled && !allowed -> session.update { it.copy(offerSystemSettings = !canAskAgain) }
+                // Only system settings can fix a refusal Android won't ask about
+                // again, or a channel muted while the permission is granted.
+                enabled && !allowed -> session.update { it.copy(offerSystemSettings = !canAskAgain || permissionGranted) }
                 else -> preferences.setRemindersEnabled(enabled)
             }
             session.update { it.copy(pendingReminderIntent = null) }

@@ -1,0 +1,196 @@
+package com.lorenzozemp.recur.reminders
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
+import com.lorenzozemp.recur.MainActivity
+import com.lorenzozemp.recur.R
+import com.lorenzozemp.recur.RecurApplication
+import com.lorenzozemp.recur.data.PreferencesStore
+import com.lorenzozemp.recur.data.SubscriptionRepository
+import com.lorenzozemp.recur.domain.DueReminder
+import com.lorenzozemp.recur.domain.RenewalReminderTiming
+import com.lorenzozemp.recur.domain.Subscription
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * Sets Recur's wake-up with the system's inexact alarms, which need no
+ * special permission.
+ *
+ * Two alarms are set for the same moment because each covers the other's
+ * weakness: the windowed one is punctual (within ten minutes) but waits while
+ * the phone is dozing, and the while-idle one works during doze but may run
+ * up to an hour late. Whichever fires first shows the reminder; the second
+ * finds nothing left to do.
+ */
+class SystemReminderAlarms(private val context: Context) : ReminderAlarms {
+    private val alarmManager = context.getSystemService(AlarmManager::class.java)
+
+    override fun schedule(at: Instant) {
+        val millis = at.toEpochMilli()
+        alarmManager.setWindow(AlarmManager.RTC_WAKEUP, millis, WINDOW.toMillis(), pendingIntent(REQUEST_WINDOWED))
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pendingIntent(REQUEST_WHILE_IDLE))
+    }
+
+    override fun cancel() {
+        alarmManager.cancel(pendingIntent(REQUEST_WINDOWED))
+        alarmManager.cancel(pendingIntent(REQUEST_WHILE_IDLE))
+    }
+
+    private fun pendingIntent(requestCode: Int): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        requestCode,
+        Intent(context, ReminderAlarmReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private companion object {
+        // Ten minutes is the shortest window Android honours.
+        val WINDOW: Duration = Duration.ofMinutes(10)
+        const val REQUEST_WINDOWED = 1
+        const val REQUEST_WHILE_IDLE = 2
+    }
+}
+
+/** Posts reminders as notifications on their own channel. */
+class SystemReminderNotifier(private val context: Context) : ReminderNotifier {
+    private val manager = NotificationManagerCompat.from(context)
+
+    init {
+        // Creating a channel that already exists does nothing, so this is safe on every launch.
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.reminder_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply { description = context.getString(R.string.reminder_channel_description) }
+        )
+    }
+
+    /** False when notifications are off for the app, or the person muted just this channel. */
+    override fun canPost(): Boolean {
+        if (!manager.areNotificationsEnabled()) return false
+        val channel = manager.getNotificationChannel(CHANNEL_ID)
+        return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    override fun post(reminder: DueReminder) {
+        if (!canPost()) return
+        val open = PendingIntent.getActivity(
+            context,
+            reminder.subscriptionId.hashCode(),
+            MainActivity.openSubscriptionIntent(context, reminder.subscriptionId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_recur)
+            .setColor(context.getColor(R.color.recur_olive))
+            .setContentTitle(reminder.name)
+            .setContentText(context.getString(reminder.timing.bodyRes))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        // One notification per subscription: a newer reminder replaces an unread older one.
+        try {
+            manager.notify(reminder.subscriptionId.hashCode(), notification)
+        } catch (_: SecurityException) {
+            // Permission was revoked between the check above and this call; nothing to show.
+        }
+    }
+
+    override fun clearAll() = manager.cancelAll()
+
+    private val RenewalReminderTiming.bodyRes: Int
+        get() = when (this) {
+            RenewalReminderTiming.Off, RenewalReminderTiming.PaymentDay -> R.string.reminder_body_today
+            RenewalReminderTiming.OneDayBefore -> R.string.reminder_body_tomorrow
+            RenewalReminderTiming.ThreeDaysBefore -> R.string.reminder_body_three_days
+            RenewalReminderTiming.OneWeekBefore -> R.string.reminder_body_week
+        }
+
+    private companion object {
+        const val CHANNEL_ID = "renewal_reminders"
+    }
+}
+
+/** Remembers the engine's two timestamps in a small private file. */
+class PrefsReminderStateStore(context: Context) : ReminderStateStore {
+    private val prefs = context.getSharedPreferences("reminder_state", Context.MODE_PRIVATE)
+
+    override var lastCheckedAt: Instant?
+        get() = prefs.instant(KEY_LAST_CHECKED)
+        set(value) = prefs.edit { putInstant(KEY_LAST_CHECKED, value) }
+
+    override var scheduledFor: Instant?
+        get() = prefs.instant(KEY_SCHEDULED_FOR)
+        set(value) = prefs.edit { putInstant(KEY_SCHEDULED_FOR, value) }
+
+    private fun android.content.SharedPreferences.instant(key: String): Instant? =
+        if (contains(key)) Instant.ofEpochMilli(getLong(key, 0)) else null
+
+    private fun android.content.SharedPreferences.Editor.putInstant(key: String, value: Instant?) {
+        if (value == null) remove(key) else putLong(key, value.toEpochMilli())
+    }
+
+    private companion object {
+        const val KEY_LAST_CHECKED = "lastCheckedAt"
+        const val KEY_SCHEDULED_FOR = "scheduledFor"
+    }
+}
+
+/**
+ * The app's real [ReminderScheduling]: the engine plus the saved data it
+ * needs when it runs without the UI.
+ */
+class AlarmReminderScheduler(
+    private val engine: ReminderEngine,
+    private val repository: SubscriptionRepository,
+    private val preferences: PreferencesStore,
+) : ReminderScheduling {
+    override fun canPostReminders(): Boolean = engine.canPostReminders()
+
+    override suspend fun reconcile(subscriptions: List<Subscription>, enabled: Boolean) =
+        engine.sync(subscriptions, enabled)
+
+    override fun clearDelivered() = engine.clearDelivered()
+
+    /** For the receivers, which have no view model to hand them the current data. */
+    suspend fun syncFromStorage() {
+        engine.sync(repository.all(), preferences.preferences.first().remindersEnabled)
+    }
+}
+
+/** Runs when the reminder alarm goes off. */
+class ReminderAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = context.syncReminders(goAsync())
+}
+
+/** Runs after a restart, an app update, or a clock or time-zone change. */
+class ReminderRestoreReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = context.syncReminders(goAsync())
+}
+
+private fun Context.syncReminders(pending: BroadcastReceiver.PendingResult) {
+    val scheduler = (applicationContext as RecurApplication).container.reminderScheduler
+    // goAsync keeps the process alive for the few milliseconds the database read takes.
+    CoroutineScope(Dispatchers.Default).launch {
+        try {
+            scheduler.syncFromStorage()
+        } finally {
+            pending.finish()
+        }
+    }
+}
