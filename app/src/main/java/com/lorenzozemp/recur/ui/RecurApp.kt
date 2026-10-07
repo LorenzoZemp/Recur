@@ -36,13 +36,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Color
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -294,28 +290,22 @@ private fun PaperSheet(
     containerColor: Color,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val indication = LocalIndication.current
-    // Material makes the drag handle tappable but does not clip its ripple, so
-    // a press showed as a grey square. The ripple is turned off around the
-    // sheet and back on for what is inside it.
-    CompositionLocalProvider(LocalIndication provides NoIndication) {
-        ModalBottomSheet(
-            onDismissRequest = onDismissRequest,
-            sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = RecurDimens.radiusSheet, topEnd = RecurDimens.radiusSheet),
-            containerColor = containerColor,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) },
-        ) {
-            CompositionLocalProvider(LocalIndication provides indication) { content() }
-        }
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = RecurDimens.radiusSheet, topEnd = RecurDimens.radiusSheet),
+        containerColor = containerColor,
+        // Material's own handle slot adds a square press ripple and a "Drag
+        // handle" tooltip, so the bar is drawn as plain content instead. The
+        // sheet still drags from anywhere and still offers "dismiss" to TalkBack.
+        dragHandle = null,
+    ) {
+        BottomSheetDefaults.DragHandle(
+            modifier = Modifier.align(Alignment.CenterHorizontally).clearAndSetSemantics { },
+            color = MaterialTheme.colorScheme.outline,
+        )
+        content()
     }
-}
-
-/** Draws nothing when pressed. */
-private object NoIndication : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode = object : Modifier.Node() {}
-    override fun equals(other: Any?) = other === this
-    override fun hashCode() = -1
 }
 
 /**
