@@ -11,17 +11,16 @@ class EmojiCatalogTest {
      * category, so a bad entry would show up as a duplicate or missing cell.
      */
     @Test fun everyOptionIsOneUniqueEmojiInExactlyOneCategory() {
-        val ids = EmojiCategory.All.options.map { it.id }
+        val ids = EmojiCategory.entries.flatMap { it.options }.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
 
         val glyphs = mutableSetOf<String>()
-        for (category in EmojiCategory.entries.filter { it != EmojiCategory.All }) {
+        for (category in EmojiCategory.entries) {
             assertTrue("$category has no options", category.options.isNotEmpty())
             for (option in category.options) {
                 assertTrue("${option.id} is not one emoji", SubscriptionDraft.isSingleEmoji(option.glyph))
                 assertTrue("Duplicate ${option.glyph}", glyphs.add(option.glyph))
             }
         }
-        assertEquals(glyphs.size, EmojiCategory.All.options.size)
     }
 }

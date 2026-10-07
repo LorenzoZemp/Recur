@@ -2,6 +2,20 @@ package com.lorenzozemp.recur.ui.paper
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
+import androidx.compose.material3.toPath
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.center
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.graphics.shapes.Morph
+import kotlinx.coroutines.delay
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -24,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
@@ -36,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -160,28 +172,107 @@ fun RowEmoji(emoji: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** The shapes the editor's hero drifts through, in order, before starting again. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val heroShapes
+    get() = listOf(
+        MaterialShapes.Cookie9Sided,
+        MaterialShapes.Clover4Leaf,
+        MaterialShapes.Cookie12Sided,
+        MaterialShapes.Square,
+        MaterialShapes.Flower,
+    )
+
+/** How long the hero rests on one shape before morphing to the next. */
+private const val HERO_SHAPE_HOLD_MILLIS = 2_500L
+
+/** How far the hero's shape turns during each morph, in degrees. */
+private const val HERO_TURN_PER_MORPH = 30f
+
 /**
  * The emoji on a soft nine-sided cookie, heading the detail sheet and the
- * editor. The cookie gives a quarter turn whenever the emoji changes.
+ * editor. The emoji pops whenever it changes.
+ *
+ * With [morphing] the cookie morphs through [heroShapes], turning a little
+ * each time, and with [onClick] the whole hero becomes a button. Between
+ * morphs it rests completely still, so nothing redraws while it waits.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun EmojiHero(emoji: String, modifier: Modifier = Modifier, description: String? = null) {
-    val turn = remember { Animatable(0f) }
-    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+fun EmojiHero(
+    emoji: String,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    morphing: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+) {
+    val motion = MaterialTheme.motionScheme
     val animate = animationsEnabled()
-    // The emoji the hero opened with is simply shown; only a change earns the turn.
+    val color = MaterialTheme.colorScheme.secondaryContainer
+
+    // The emoji the hero opened with is simply shown; only a change earns the pop.
+    val pop = remember { Animatable(1f) }
+    val popSpec = motion.defaultSpatialSpec<Float>()
     var shown by remember { mutableStateOf(emoji) }
     LaunchedEffect(emoji) {
         if (emoji == shown) return@LaunchedEffect
         shown = emoji
-        val target = turn.targetValue + 90f
-        if (animate) turn.animateTo(target, spring) else turn.snapTo(target)
+        if (animate) {
+            pop.snapTo(0.6f)
+            pop.animateTo(1f, popSpec)
+        }
     }
+
+    // Morph number n runs from shape n to the one after it. `morphsDone` only
+    // ever counts up, so the turn keeps going the same way round.
+    val morphs = remember {
+        val shapes = heroShapes
+        shapes.indices.map { Morph(shapes[it], shapes[(it + 1) % shapes.size]) }
+    }
+    var morphsDone by remember { mutableIntStateOf(0) }
+    val progress = remember { Animatable(0f) }
+    val morphSpec = motion.slowSpatialSpec<Float>()
+    if (morphing && animate) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(HERO_SHAPE_HOLD_MILLIS)
+                progress.animateTo(1f, morphSpec)
+                morphsDone += 1
+                progress.snapTo(0f)
+            }
+        }
+    } else if (progress.value != 0f) {
+        // Stopped part-way through a morph: settle on the shape it was heading for.
+        LaunchedEffect(Unit) {
+            morphsDone += 1
+            progress.snapTo(0f)
+        }
+    }
+
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val squeeze by animateFloatAsState(
+        targetValue = if (pressed && animate) 0.92f else 1f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "squeeze",
+    )
+
     val glyphSize = with(LocalDensity.current) { 48.dp.toSp() }
     Box(
         modifier = modifier
             .size(RecurDimens.emojiHero)
+            .scale(squeeze)
+            .then(
+                if (onClick != null) Modifier.clickable(
+                    interactionSource = interaction,
+                    // The shapes poke outside a circle, so the ripple is a soft unbounded one.
+                    indication = ripple(bounded = false, radius = RecurDimens.emojiHero / 2),
+                    role = Role.Button,
+                    onClickLabel = onClickLabel,
+                    onClick = onClick,
+                ) else Modifier
+            )
             .then(
                 if (description != null) Modifier.semantics { contentDescription = description }
                 else Modifier.clearAndSetSemantics { }
@@ -191,10 +282,27 @@ fun EmojiHero(emoji: String, modifier: Modifier = Modifier, description: String?
         Box(
             Modifier
                 .matchParentSize()
-                .rotate(turn.value)
-                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialShapes.Cookie9Sided.toShape())
+                // Read inside the layer and draw blocks, so each frame redraws without recomposing.
+                .graphicsLayer { rotationZ = (morphsDone + progress.value) * HERO_TURN_PER_MORPH }
+                .drawWithCache {
+                    val path = Path()
+                    // Material's shapes are one unit across; stretch them to the hero's size.
+                    val stretch = Matrix().apply { scale(x = size.width, y = size.height) }
+                    onDrawBehind {
+                        path.rewind()
+                        morphs[morphsDone % morphs.size].toPath(progress = progress.value, path = path)
+                        path.transform(stretch)
+                        path.translate(size.center - path.getBounds().center)
+                        drawPath(path, color)
+                    }
+                }
         )
-        Text(text = emoji, fontSize = glyphSize)
+        Text(
+            text = emoji,
+            fontSize = glyphSize,
+            // The hero's own description already names the emoji.
+            modifier = Modifier.scale(pop.value).clearAndSetSemantics { },
+        )
     }
 }
 

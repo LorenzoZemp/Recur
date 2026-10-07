@@ -32,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -113,6 +112,8 @@ fun EditorSheetContent(
     state: RecurUiState,
     actions: EditorActions,
     modifier: Modifier = Modifier,
+    // Off while the emoji picker covers the hero, so nothing animates unseen.
+    heroMorphing: Boolean = true,
 ) {
     val locale = state.environment.locale
     val dates = remember(locale) { DateFormats(locale) }
@@ -161,8 +162,14 @@ fun EditorSheetContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(RecurDimens.space3),
             ) {
-                EmojiHero(draft.emoji, description = stringResource(R.string.editor_icon_description, draft.emoji))
-                OutlinedButton(onClick = actions.onChangeEmoji) { Text(stringResource(R.string.action_change)) }
+                // The hero is the way into the emoji picker, so here it keeps moving to look alive.
+                EmojiHero(
+                    emoji = draft.emoji,
+                    description = stringResource(R.string.editor_icon_description, draft.emoji),
+                    morphing = heroMorphing,
+                    onClick = actions.onChangeEmoji,
+                    onClickLabel = stringResource(R.string.editor_change_icon),
+                )
             }
             ErrorFor(validation.emojiError, editor.showErrors)
 

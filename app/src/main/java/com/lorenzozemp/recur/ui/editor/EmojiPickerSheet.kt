@@ -1,39 +1,44 @@
 package com.lorenzozemp.recur.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -41,57 +46,77 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.ui.emoji.EmojiCategory
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
+import kotlinx.coroutines.launch
+
+/** Emoji per row in the picker. */
+private const val PICKER_COLUMNS = 6
+
+/** The cookie behind the selected emoji; a little larger than the 48dp touch target. */
+private val SelectedCookie = 52.dp
 
 /**
- * Chooses an emoji by category. The choice is only pending while the sheet
- * is open; nothing changes on the editor until Done.
+ * Every emoji in one list, grouped under category headings. Tapping one
+ * calls [onPick] straight away; the chips along the top jump to a category.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EmojiPickerContent(
-    initialSelection: String,
-    onCancel: () -> Unit,
-    onDone: (String) -> Unit,
+    selection: String,
+    onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var pending by rememberSaveable { mutableStateOf(initialSelection) }
-    var category by rememberSaveable { mutableStateOf(EmojiCategory.All) }
     val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val sections = remember { EmojiCategory.entries.map { it to it.options } }
+    // Where each category's heading sits in the grid: a heading, then its emoji, and so on.
+    val headingIndex = remember(sections) {
+        var next = 0
+        sections.map { (_, options) -> next.also { next += 1 + options.size } }
+    }
+    val selectedSection = remember {
+        sections.indexOfFirst { (_, options) -> options.any { it.glyph == selection } }.coerceAtLeast(0)
+    }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = RecurDimens.space3),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onCancel) {
-                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_cancel))
-            }
-            Text(
-                stringResource(R.string.emoji_picker_title),
-                style = RecurType.titleMediumEmphasized,
-                modifier = Modifier.weight(1f).padding(start = RecurDimens.space2).semantics { heading() },
-            )
-            Button(onClick = { onDone(pending) }, modifier = Modifier.padding(end = RecurDimens.space4)) {
-                Text(stringResource(R.string.action_done))
-            }
+    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = headingIndex[selectedSection])
+    val chips = rememberLazyListState()
+    // The last categories can't scroll all the way to the top, so a tapped
+    // chip stays chosen until the list is dragged by hand.
+    var tapped by remember { mutableStateOf<Int?>(selectedSection) }
+    LaunchedEffect(grid) {
+        grid.interactionSource.interactions.collect { if (it is DragInteraction.Start) tapped = null }
+    }
+    val current by remember {
+        derivedStateOf {
+            tapped ?: if (!grid.canScrollForward) sections.lastIndex
+            else headingIndex.indexOfLast { it <= grid.firstVisibleItemIndex }.coerceAtLeast(0)
         }
+    }
+    // Keep the chosen chip on screen as the list moves through categories.
+    LaunchedEffect(current) { chips.animateScrollToItem(current) }
 
+    val title = stringResource(R.string.emoji_picker_title)
+    Column(modifier = modifier.fillMaxWidth().semantics { paneTitle = title }) {
         LazyRow(
+            state = chips,
             contentPadding = PaddingValues(horizontal = RecurDimens.space6, vertical = RecurDimens.space3),
             horizontalArrangement = Arrangement.spacedBy(RecurDimens.space3),
         ) {
-            items(EmojiCategory.entries, key = { it.name }) { option ->
-                val isSelected = option == category
+            itemsIndexed(sections, key = { _, section -> section.first.name }) { index, (category, _) ->
+                val isSelected = index == current
                 FilterChip(
                     selected = isSelected,
-                    onClick = { category = option },
-                    label = { Text(stringResource(option.titleRes)) },
+                    onClick = {
+                        tapped = index
+                        scope.launch { grid.animateScrollToItem(headingIndex[index]) }
+                    },
+                    label = { Text(stringResource(category.titleRes)) },
                     // A filled chip with a tick says "selected" without relying on colour alone.
                     leadingIcon = if (isSelected) {
                         { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize)) }
@@ -106,29 +131,51 @@ fun EmojiPickerContent(
             }
         }
 
-        val glyphSize = with(LocalDensity.current) { 32.dp.toSp() }
+        val glyphSize = with(LocalDensity.current) { 28.dp.toSp() }
+        val cookie = MaterialShapes.Cookie9Sided.toShape()
         LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
+            columns = GridCells.Fixed(PICKER_COLUMNS),
+            state = grid,
             contentPadding = PaddingValues(
-                start = RecurDimens.space6, end = RecurDimens.space6,
-                top = RecurDimens.space3, bottom = RecurDimens.space8,
+                start = RecurDimens.space4, end = RecurDimens.space4, bottom = RecurDimens.space8,
             ),
-            horizontalArrangement = Arrangement.spacedBy(RecurDimens.space3),
-            verticalArrangement = Arrangement.spacedBy(RecurDimens.space3),
+            verticalArrangement = Arrangement.spacedBy(RecurDimens.space2),
         ) {
-            items(category.options, key = { it.id }) { option ->
-                val isSelected = option.glyph == pending
-                val name = stringResource(option.nameRes)
-                Box(
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(RecurDimens.radiusCell))
-                        .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
-                        .selectable(selected = isSelected, role = Role.RadioButton) { pending = option.glyph }
-                        .semantics { contentDescription = name },
-                    contentAlignment = Alignment.Center,
+            sections.forEach { (category, options) ->
+                item(
+                    key = "heading-${category.name}",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "heading",
                 ) {
-                    Text(option.glyph, fontSize = glyphSize, modifier = Modifier.clearAndSetSemantics { })
+                    Text(
+                        text = stringResource(category.titleRes),
+                        style = RecurType.labelLargeEmphasized,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(start = RecurDimens.space3, top = RecurDimens.space4, bottom = RecurDimens.space2)
+                            .semantics { heading() },
+                    )
+                }
+                items(options, key = { it.id }, contentType = { "emoji" }) { option ->
+                    val isSelected = option.glyph == selection
+                    val name = stringResource(option.nameRes)
+                    Box(
+                        modifier = Modifier
+                            .height(SelectedCookie)
+                            .selectable(
+                                selected = isSelected,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(bounded = false, radius = SelectedCookie / 2),
+                                role = Role.RadioButton,
+                            ) { onPick(option.glyph) }
+                            .semantics { contentDescription = name },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isSelected) {
+                            Box(Modifier.size(SelectedCookie).background(colors.secondaryContainer, cookie))
+                        }
+                        Text(option.glyph, fontSize = glyphSize, modifier = Modifier.clearAndSetSemantics { })
+                    }
                 }
             }
         }

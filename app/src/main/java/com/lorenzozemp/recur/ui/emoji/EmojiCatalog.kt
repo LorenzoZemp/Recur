@@ -6,9 +6,8 @@ import com.lorenzozemp.recur.R
 /** One emoji choice: a stable id, the glyph, and the name TalkBack reads. */
 data class EmojiOption(val id: String, val glyph: String, @param:StringRes val nameRes: Int)
 
-/** The emoji picker's categories. "All" is every other category in order. */
+/** The emoji picker's categories, in the order the picker lists them. */
 enum class EmojiCategory(@param:StringRes val titleRes: Int) {
-    All(R.string.emoji_category_all),
     Entertainment(R.string.emoji_category_entertainment),
     Music(R.string.emoji_category_music),
     Shopping(R.string.emoji_category_shopping),
@@ -20,8 +19,6 @@ enum class EmojiCategory(@param:StringRes val titleRes: Int) {
 
     val options: List<EmojiOption>
         get() = when (this) {
-            // A glyph listed in two categories appears once on the All page.
-            All -> entries.filter { it != All }.flatMap { it.options }.distinctBy { it.glyph }
             Entertainment -> listOf(
                 EmojiOption("entertainment-camera", "🎥", R.string.emoji_entertainment_camera),
                 EmojiOption("entertainment-popcorn", "🍿", R.string.emoji_entertainment_popcorn),

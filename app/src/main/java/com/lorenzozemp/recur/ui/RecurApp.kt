@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Color
@@ -43,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,6 +81,7 @@ import com.lorenzozemp.recur.ui.settings.SettingsActions
 import com.lorenzozemp.recur.ui.settings.SettingsScreen
 import com.lorenzozemp.recur.ui.spending.SpendingScreen
 import com.lorenzozemp.recur.ui.theme.RecurDimens
+import kotlinx.coroutines.launch
 
 /**
  * The root of the UI: the four destinations on paper, the floating toolbar
@@ -358,6 +361,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 EditorSheetContent(
                     editor = editor,
                     state = state,
+                    heroMorphing = !isPickingEmoji,
                     actions = EditorActions(
                         onClose = requestClose,
                         onSave = {
@@ -378,17 +382,20 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
             }
 
             if (isPickingEmoji) {
+                // Opens at half height; scrolling the list or dragging up takes it to full.
+                val pickerState = rememberModalBottomSheetState()
+                val scope = rememberCoroutineScope()
                 PaperSheet(
                     onDismissRequest = { isPickingEmoji = false },
-                    sheetState = rememberFullHeightSheetState(),
+                    sheetState = pickerState,
                     containerColor = colors.surfaceContainerLow,
                 ) {
                     EmojiPickerContent(
-                        initialSelection = editor.draft.emoji,
-                        onCancel = { isPickingEmoji = false },
-                        onDone = { emoji ->
+                        selection = editor.draft.emoji,
+                        onPick = { emoji ->
                             viewModel.setDraftEmoji(emoji)
-                            isPickingEmoji = false
+                            // Let the sheet slide away before it is removed.
+                            scope.launch { pickerState.hide() }.invokeOnCompletion { isPickingEmoji = false }
                         },
                     )
                 }

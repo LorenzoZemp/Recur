@@ -92,6 +92,18 @@ class RecurAppTest {
         assertTrue(repository.subscriptions.value.isEmpty())
     }
 
+    @Test fun tappingTheEditorIconPicksAnEmojiAndClosesThePicker() {
+        launch()
+        compose.onNode(hasContentDescription("Add subscription")).performClick()
+        compose.onNodeWithContentDescription("Icon, 📦").performClick()
+
+        // One tap chooses: there is no Done step to forget.
+        compose.onNodeWithContentDescription("Gift").performClick()
+
+        compose.onNodeWithContentDescription("Icon, 🎁").assertExists()
+        compose.onNodeWithContentDescription("Gift").assertDoesNotExist()
+    }
+
     @Test fun closingAChangedDraftAsksFirst() {
         launch()
         compose.onNode(hasContentDescription("Add subscription")).performClick()
