@@ -26,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -251,6 +253,7 @@ fun SegmentRow(
     modifier: Modifier = Modifier,
     minHeight: Dp = RecurDimens.rowSettings,
     leadingIcon: Int? = null,
+    onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val outer = RecurDimens.radiusGroup
@@ -266,6 +269,8 @@ fun SegmentRow(
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            // After the clip, so the press ripple keeps the row's rounded corners.
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .heightIn(min = minHeight)
             .padding(horizontal = RecurDimens.space5, vertical = RecurDimens.space3),
         verticalAlignment = Alignment.CenterVertically,

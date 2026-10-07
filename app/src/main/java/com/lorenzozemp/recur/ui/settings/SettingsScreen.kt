@@ -8,7 +8,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -135,7 +134,7 @@ fun SettingsScreen(
             SegmentPosition.Only,
             minHeight = RecurDimens.rowSubscription,
             leadingIcon = R.drawable.ic_front_hand,
-            modifier = Modifier.clickable(role = Role.Button, onClick = actions.onOpenPrivacy),
+            onClick = actions.onOpenPrivacy,
         ) {
             RowTitle(
                 stringResource(R.string.settings_stored_on_device),

@@ -36,6 +36,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -278,6 +285,39 @@ private fun UndoSnackbar(state: RecurUiState, snackbars: SnackbarHostState, view
     }
 }
 
+/** A bottom sheet with the app's corners and drag handle. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PaperSheet(
+    onDismissRequest: () -> Unit,
+    sheetState: androidx.compose.material3.SheetState,
+    containerColor: Color,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val indication = LocalIndication.current
+    // Material makes the drag handle tappable but does not clip its ripple, so
+    // a press showed as a grey square. The ripple is turned off around the
+    // sheet and back on for what is inside it.
+    CompositionLocalProvider(LocalIndication provides NoIndication) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = RecurDimens.radiusSheet, topEnd = RecurDimens.radiusSheet),
+            containerColor = containerColor,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) },
+        ) {
+            CompositionLocalProvider(LocalIndication provides indication) { content() }
+        }
+    }
+}
+
+/** Draws nothing when pressed. */
+private object NoIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = object : Modifier.Node() {}
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = -1
+}
+
 /**
  * Presents the detail sheet or the editor from the view model's sheet state.
  *
@@ -288,16 +328,13 @@ private fun UndoSnackbar(state: RecurUiState, snackbars: SnackbarHostState, view
 @Composable
 private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(topStart = RecurDimens.radiusSheet, topEnd = RecurDimens.radiusSheet)
 
     when (val sheet = state.sheet) {
         is SheetState.Detail -> {
-            ModalBottomSheet(
+            PaperSheet(
                 onDismissRequest = viewModel::dismissSheet,
                 sheetState = rememberFullHeightSheetState(),
-                shape = shape,
                 containerColor = colors.surfaceContainerLow,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = colors.outline) },
             ) {
                 DetailSheetContent(
                     subscription = sheet.subscription,
@@ -318,17 +355,15 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
             val requestClose = { if (editor.hasUnsavedChanges) askToDiscard = true else viewModel.dismissSheet() }
             val unsaved by androidx.compose.runtime.rememberUpdatedState(editor.hasUnsavedChanges)
 
-            ModalBottomSheet(
+            PaperSheet(
                 onDismissRequest = requestClose,
                 sheetState = rememberFullHeightSheetState { target ->
                     val closing = target == SheetValue.Hidden
                     if (closing && unsaved) askToDiscard = true
                     !(closing && unsaved)
                 },
-                shape = shape,
                 // The editor is a full screen of paper, so it uses the paper colour, not the card colour.
                 containerColor = colors.surface,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = colors.outline) },
             ) {
                 EditorSheetContent(
                     editor = editor,
@@ -353,12 +388,10 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
             }
 
             if (isPickingEmoji) {
-                ModalBottomSheet(
+                PaperSheet(
                     onDismissRequest = { isPickingEmoji = false },
                     sheetState = rememberFullHeightSheetState(),
-                    shape = shape,
                     containerColor = colors.surfaceContainerLow,
-                    dragHandle = { BottomSheetDefaults.DragHandle(color = colors.outline) },
                 ) {
                     EmojiPickerContent(
                         initialSelection = editor.draft.emoji,
