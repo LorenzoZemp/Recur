@@ -62,6 +62,11 @@ import com.lorenzozemp.recur.ui.editor.EditorSheetContent
 import com.lorenzozemp.recur.ui.editor.EmojiPickerContent
 import com.lorenzozemp.recur.ui.home.HomeScreen
 import com.lorenzozemp.recur.ui.paper.AddFab
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import com.lorenzozemp.recur.ui.paper.NavigationToolbar
 import com.lorenzozemp.recur.ui.paper.RecurNavigationRail
 import com.lorenzozemp.recur.ui.paper.PaperScreen
@@ -143,13 +148,17 @@ fun RecurApp(viewModel: RecurViewModel) {
                         }
                     }
                 }
-                AddFab(
-                    onAdd = viewModel::presentAdd,
+                AnimatedVisibility(
+                    visible = tab.showsAdd,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
                         .padding(RecurDimens.space7),
-                )
+                    enter = scaleIn() + fadeIn(),
+                    exit = scaleOut() + fadeOut(),
+                ) {
+                    AddFab(onAdd = viewModel::presentAdd)
+                }
             } else {
                 val toolbarBottom = navigationBarHeight + RecurDimens.space5
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
