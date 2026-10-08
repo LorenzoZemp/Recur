@@ -44,6 +44,18 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Home-screen widgets. Each receiver is one entry in the widget picker. -->
+        <receiver
+            android:name=".widget.PaymentsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_payments_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_payments" />
+        </receiver>
     </application>
 
 </manifest>

@@ -6,6 +6,10 @@
         <receiver
             android:name=".DebugSeedReceiver"
             android:exported="true" />
+        <!-- Debug builds only: asks the launcher to place a widget, for checks and journeys. -->
+        <receiver
+            android:name=".DebugPinWidgetReceiver"
+            android:exported="true" />
     </application>
 
 </manifest>

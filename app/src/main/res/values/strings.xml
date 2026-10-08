@@ -286,4 +286,33 @@
     <string name="emoji_nature_rainbow">Rainbow</string>
     <string name="emoji_nature_ocean">Ocean wave</string>
     <string name="emoji_nature_mountain">Mountain</string>
+    <!-- Home-screen widgets -->
+    <string name="widget_payments_name">Payments</string>
+    <string name="widget_payments_description">What is left to pay this month and your next payments.</string>
+    <string name="widget_pill_name">Payments pill</string>
+    <string name="widget_pill_description">This month\'s total, your next payment and a quick add button.</string>
+    <string name="widget_arch_name">Arch</string>
+    <string name="widget_arch_description">What is left to pay this month, in an arch.</string>
+    <string name="widget_clover_name">Clover</string>
+    <string name="widget_clover_description">How many payments are left this month, in a clover.</string>
+    <string name="widget_calendar_name">Calendar</string>
+    <string name="widget_calendar_description">A month of payments. Tap a day to see what is due.</string>
+    <string name="widget_left_this_month">Left this month</string>
+    <string name="widget_upcoming">Upcoming</string>
+    <string name="widget_nothing_else_due">Nothing else due</string>
+    <string name="widget_nothing_due">Nothing due</string>
+    <string name="widget_add_in_recur">Add subscriptions in Recur</string>
+    <string name="widget_no_upcoming">No upcoming payments</string>
+    <string name="widget_tomorrow">Tomorrow</string>
+    <string name="widget_add_a_subscription">Add a subscription</string>
+    <string name="widget_nothing_to_track">Nothing to track yet</string>
+    <string name="widget_start_tracking">Start tracking recurring payments</string>
+    <!-- Under a large number on the clover widget: "4" then "payments left" then "this month". -->
+    <plurals name="widget_payments_left">
+        <item quantity="one">payment left</item>
+        <item quantity="other">payments left</item>
+    </plurals>
+    <string name="widget_this_month">this month</string>
+    <string name="widget_previous_month">Previous month</string>
+    <string name="widget_next_month">Next month</string>
 </resources>
