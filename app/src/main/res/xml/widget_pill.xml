@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One row tall. Two, three and four cells wide each show a little more. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_pill_description"
+    android:minWidth="109dp"
+    android:minHeight="56dp"
+    android:minResizeWidth="109dp"
+    android:minResizeHeight="56dp"
+    android:maxResizeHeight="130dp"
+    android:resizeMode="horizontal"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:widgetCategory="home_screen" />

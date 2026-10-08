@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A square shape that stays square, centred in whatever space it is given. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_arch_description"
+    android:minWidth="109dp"
+    android:minHeight="115dp"
+    android:minResizeWidth="109dp"
+    android:minResizeHeight="115dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:widgetCategory="home_screen" />

@@ -20,6 +20,7 @@ import com.lorenzozemp.recur.reminders.SystemReminderAlarms
 import com.lorenzozemp.recur.reminders.SystemReminderNotifier
 import com.lorenzozemp.recur.reminders.ReminderScheduling
 import com.lorenzozemp.recur.ui.RecurViewModel
+import com.lorenzozemp.recur.widget.RecurWidgets
 
 /**
  * The app's long-lived objects, created once and handed to whoever needs
@@ -56,4 +57,10 @@ class AppContainer(context: Context) {
 
 class RecurApplication : Application() {
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Redraws the home-screen widgets whenever what they show changes.
+        RecurWidgets.keepCurrent(this, container)
+    }
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Needs four cells each way to fit a month of days and the footer. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_calendar_description"
+    android:minWidth="245dp"
+    android:minHeight="250dp"
+    android:minResizeWidth="245dp"
+    android:minResizeHeight="250dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="4"
+    android:widgetCategory="home_screen" />

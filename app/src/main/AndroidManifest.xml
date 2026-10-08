@@ -56,6 +56,55 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_payments" />
         </receiver>
+        <receiver
+            android:name=".widget.PillWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pill_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pill" />
+        </receiver>
+        <receiver
+            android:name=".widget.ArchWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_arch_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_arch" />
+        </receiver>
+        <receiver
+            android:name=".widget.CloverWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_clover_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clover" />
+        </receiver>
+        <receiver
+            android:name=".widget.CalendarWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_calendar_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_calendar" />
+        </receiver>
+
+        <!-- Fires just after midnight so the widgets move on to the new day. Only Recur's own alarm can reach it. -->
+        <receiver
+            android:name=".widget.WidgetRefreshReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

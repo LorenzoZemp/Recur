@@ -13,6 +13,7 @@ import androidx.core.content.edit
 import com.lorenzozemp.recur.MainActivity
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.RecurApplication
+import com.lorenzozemp.recur.widget.RecurWidgets
 import com.lorenzozemp.recur.data.PreferencesStore
 import com.lorenzozemp.recur.data.SubscriptionRepository
 import com.lorenzozemp.recur.domain.DueReminder
@@ -201,6 +202,8 @@ private fun Context.syncReminders(pending: BroadcastReceiver.PendingResult) {
     CoroutineScope(Dispatchers.Default).launch {
         try {
             scheduler.syncFromStorage()
+            // The same events (a restart, a new day, a clock change) leave the widgets out of date too.
+            RecurWidgets.updateAll(this@syncReminders)
         } finally {
             pending.finish()
         }
