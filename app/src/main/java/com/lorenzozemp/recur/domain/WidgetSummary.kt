@@ -1,0 +1,108 @@
+package com.lorenzozemp.recur.domain
+
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.UUID
+
+/**
+ * Works out what the home-screen widgets show: how much is left to pay this
+ * month and which payments come next.
+ *
+ * Like the rest of the domain code it is pure. "Today" is passed in, so the
+ * same subscriptions on the same day always give the same widget.
+ */
+class WidgetSummaryBuilder(
+    private val today: LocalDate,
+    private val names: NameOrdering,
+) {
+    /**
+     * @param upcomingLimit how many upcoming payments to return. The widgets
+     * that scroll ask for more than the ones that show a single next payment.
+     */
+    fun summary(subscriptions: List<Subscription>, upcomingLimit: Int = 3): WidgetSummary {
+        val nextMonthStart = YearMonth.from(today).plusMonths(1).atDay(1)
+        val seenIds = mutableSetOf<UUID>()
+        var total = 0.0
+        var paymentCount = 0
+        val payments = mutableListOf<WidgetPayment>()
+
+        for (subscription in subscriptions) {
+            if (subscription.price <= 0 || !seenIds.add(subscription.id)) continue
+            // The total stops at the end of this month...
+            val count = BillingSchedule.occurrenceCount(
+                subscription.startDate, subscription.frequency, from = today, untilExclusive = nextMonthStart,
+            )
+            total += count * subscription.price
+            paymentCount += count
+            // ...but the upcoming list carries on into next month, so the
+            // widget still has something to show once this month is paid.
+            payments += BillingSchedule.upcomingOccurrences(
+                subscription.startDate, subscription.frequency, onOrAfter = today, limit = upcomingLimit,
+            ).map { date ->
+                WidgetPayment(subscription.id, subscription.name, subscription.emoji, subscription.price, date)
+            }
+        }
+
+        val order = compareBy<WidgetPayment> { it.date }
+            .thenComparing { a, b -> names.compareInsensitive(a.name, b.name) }
+            .thenComparing { a, b -> compareIds(a.subscriptionId, b.subscriptionId) }
+
+        return WidgetSummary(
+            total = total,
+            paymentCount = paymentCount,
+            upcoming = payments.sortedWith(order).take(upcomingLimit.coerceAtLeast(0)),
+            hasSubscriptions = subscriptions.isNotEmpty(),
+        )
+    }
+}
+
+/** Everything a payments widget needs for one day. */
+data class WidgetSummary(
+    /** Still to pay from today to the end of this month, today included. */
+    val total: Double,
+    val paymentCount: Int,
+    /** Soonest first. May run past the end of the month. */
+    val upcoming: List<WidgetPayment>,
+    /**
+     * False only when nothing has been added at all. A list of free
+     * subscriptions is not empty, it just has nothing to pay.
+     */
+    val hasSubscriptions: Boolean,
+) {
+    val nextPayment: WidgetPayment? get() = upcoming.firstOrNull()
+}
+
+/** One payment in a widget's upcoming list. */
+data class WidgetPayment(
+    val subscriptionId: UUID,
+    val name: String,
+    val emoji: String,
+    val amount: Double,
+    val date: LocalDate,
+)
+
+/** How a widget names a payment's day: "Today", "Tomorrow", or the date itself. */
+enum class RelativeDay {
+    Today, Tomorrow, Later;
+
+    companion object {
+        fun of(date: LocalDate, today: LocalDate): RelativeDay = when (date) {
+            today -> Today
+            today.plusDays(1) -> Tomorrow
+            else -> Later
+        }
+    }
+}
+
+/**
+ * Chooses between "$87.41" and "$87" for a widget's headline amount.
+ *
+ * Widgets can't measure their text, so the space is given as a number of
+ * characters. Cents are kept when the full amount fits; otherwise the amount
+ * is rounded to the nearest whole unit. Nothing reads as "$0", never "$0.00".
+ */
+fun MoneyFormatter.fitted(amount: Double, maxCharacters: Int): String {
+    if (amount == 0.0) return formatWhole(amount)
+    val full = format(amount)
+    return if (full.length <= maxCharacters) full else formatWhole(amount)
+}

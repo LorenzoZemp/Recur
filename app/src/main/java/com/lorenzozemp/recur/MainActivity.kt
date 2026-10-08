@@ -27,8 +27,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Opened from a reminder before the app was running.
-        if (savedInstanceState == null) openSubscriptionFrom(intent)
+        // Opened from a reminder or a widget before the app was running.
+        if (savedInstanceState == null) handleLaunch(intent)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val darkTheme = when (state.preferences.appearance) {
@@ -50,24 +50,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** A reminder was tapped while the app was already open. */
+    /** A reminder or a widget was tapped while the app was already open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openSubscriptionFrom(intent)
+        handleLaunch(intent)
     }
 
-    private fun openSubscriptionFrom(intent: Intent?) {
+    private fun handleLaunch(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_ADD_SUBSCRIPTION, false) == true) {
+            viewModel.presentAdd()
+            // Otherwise turning the phone would open a second blank editor.
+            intent.removeExtra(EXTRA_ADD_SUBSCRIPTION)
+            return
+        }
         val id = intent?.getStringExtra(EXTRA_SUBSCRIPTION_ID) ?: return
         runCatching { UUID.fromString(id) }.getOrNull()?.let(viewModel::openFromReminder)
     }
 
     companion object {
         private const val EXTRA_SUBSCRIPTION_ID = "subscriptionId"
+        private const val EXTRA_ADD_SUBSCRIPTION = "addSubscription"
 
         /** The intent a reminder notification uses to open Recur on one subscription. */
         fun openSubscriptionIntent(context: Context, id: UUID): Intent =
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_SUBSCRIPTION_ID, id.toString())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Opens Recur as it was left. Used by a widget's background. */
+        fun openAppIntent(context: Context): Intent =
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Opens Recur with a blank new-subscription editor. Used by a widget's add button. */
+        fun addSubscriptionIntent(context: Context): Intent =
+            openAppIntent(context).putExtra(EXTRA_ADD_SUBSCRIPTION, true)
     }
 }

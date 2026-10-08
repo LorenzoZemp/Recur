@@ -17,6 +17,16 @@ class MoneyFormatter(private val locale: Locale) {
 
     fun format(amount: Double): String = format.format(amount)
 
+    // Rounded to the nearest whole unit, for places too narrow for cents.
+    private val wholeFormat: NumberFormat = NumberFormat.getCurrencyInstance(locale).also {
+        it.currency = currency
+        it.maximumFractionDigits = 0
+        it.roundingMode = java.math.RoundingMode.HALF_UP
+    }
+
+    /** "$87" for 87.41, "$88" for 87.5. */
+    fun formatWhole(amount: Double): String = wholeFormat.format(amount)
+
     /** A zero price as this region types it, used as the price field's hint. */
     val pricePlaceholder: String
         get() = SubscriptionDraft.pricePlaceholder(locale, currency.defaultFractionDigits)
