@@ -1,0 +1,18 @@
+<journey name="Calendar overview and grid">
+   <description>
+      Start state: the six sample subscriptions.
+      The calendar opens minimised as a month overview, expands to a day grid, and browsing months and returning to today work.
+   </description>
+   <actions>
+     <action>Tap the Calendar tab in the bottom toolbar</action>
+     <action>Verify that the current month's name is shown with a compact overview, a count of payments with a total amount, and a list of this month's payments grouped by day</action>
+     <action>Tap the control that expands the calendar</action>
+     <action>Verify that a full month grid of day numbers is shown and today's date is highlighted as selected</action>
+     <action>Tap the next month arrow</action>
+     <action>Verify that the title shows the following month and the text "Select a day to see its payments." is shown</action>
+     <action>Tap "Today"</action>
+     <action>Verify that the title shows the current month again and today's date is selected</action>
+     <action>Tap the control that minimises the calendar</action>
+     <action>Verify that the compact overview and the list of this month's payments grouped by day are shown again</action>
+   </actions>
+</journey>

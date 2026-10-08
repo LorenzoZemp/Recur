@@ -20,15 +20,14 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -58,12 +57,15 @@ import kotlinx.coroutines.launch
 /** Emoji per row in the picker. */
 private const val PICKER_COLUMNS = 6
 
-/** The cookie behind the selected emoji; a little larger than the 48dp touch target. */
-private val SelectedCookie = 52.dp
+/** The circle behind the selected emoji; a little larger than the 48dp touch target. */
+private val SelectedCircle = 52.dp
 
 /**
  * Every emoji in one list, grouped under category headings. Tapping one
  * calls [onPick] straight away; the chips along the top jump to a category.
+ *
+ * [onJump] runs when a chip is tapped, so the sheet can open fully: at half
+ * height the later categories sit below the bottom of the screen.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -71,6 +73,7 @@ fun EmojiPickerContent(
     selection: String,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onJump: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -114,6 +117,7 @@ fun EmojiPickerContent(
                     selected = isSelected,
                     onClick = {
                         tapped = index
+                        onJump()
                         scope.launch { grid.animateScrollToItem(headingIndex[index]) }
                     },
                     label = { Text(stringResource(category.titleRes)) },
@@ -132,7 +136,6 @@ fun EmojiPickerContent(
         }
 
         val glyphSize = with(LocalDensity.current) { 28.dp.toSp() }
-        val cookie = MaterialShapes.Cookie9Sided.toShape()
         LazyVerticalGrid(
             columns = GridCells.Fixed(PICKER_COLUMNS),
             state = grid,
@@ -161,18 +164,18 @@ fun EmojiPickerContent(
                     val name = stringResource(option.nameRes)
                     Box(
                         modifier = Modifier
-                            .height(SelectedCookie)
+                            .height(SelectedCircle)
                             .selectable(
                                 selected = isSelected,
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(bounded = false, radius = SelectedCookie / 2),
+                                indication = ripple(bounded = false, radius = SelectedCircle / 2),
                                 role = Role.RadioButton,
                             ) { onPick(option.glyph) }
                             .semantics { contentDescription = name },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isSelected) {
-                            Box(Modifier.size(SelectedCookie).background(colors.secondaryContainer, cookie))
+                            Box(Modifier.size(SelectedCircle).background(colors.secondaryContainer, CircleShape))
                         }
                         Text(option.glyph, fontSize = glyphSize, modifier = Modifier.clearAndSetSemantics { })
                     }

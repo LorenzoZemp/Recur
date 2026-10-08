@@ -1,0 +1,13 @@
+<journey name="Saving an empty form">
+   <description>
+      Start state: empty app.
+      Saving without a name or price explains what is missing and saves nothing.
+   </description>
+   <actions>
+     <action>Tap the "Add subscription" button</action>
+     <action>Tap "Save" without filling in any field</action>
+     <action>Verify that the sheet is still open and shows "Enter a subscription name." and "Enter a valid price using your region’s decimal separator."</action>
+     <action>Tap the close button at the top left of the sheet</action>
+     <action>Verify that Home still shows "Add a subscription to start tracking recurring payments." and no subscription rows</action>
+   </actions>
+</journey>

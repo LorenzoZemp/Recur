@@ -1,0 +1,13 @@
+<journey name="Privacy screen">
+   <description>
+      Start state: any.
+      Privacy opens from Settings and Back returns to Settings.
+   </description>
+   <actions>
+     <action>Tap the Settings tab in the bottom toolbar</action>
+     <action>Tap "Stored on this device"</action>
+     <action>Verify that a screen headed "Your data stays yours" is shown</action>
+     <action>Tap the Back button at the top of the screen</action>
+     <action>Verify that Settings is shown again, including a "Renewal reminders" row</action>
+   </actions>
+</journey>

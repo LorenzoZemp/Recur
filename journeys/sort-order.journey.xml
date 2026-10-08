@@ -1,0 +1,18 @@
+<journey name="Changing the sort order reorders Home">
+   <description>
+      Start state: the six sample subscriptions.
+      The sort order chosen in Settings is the order of the list on Home.
+   </description>
+   <actions>
+     <action>Tap the Settings tab in the bottom toolbar</action>
+     <action>Tap the current value shown at the right of the "Sort by" row to open its menu</action>
+     <action>Tap "Name: A to Z"</action>
+     <action>Tap the Home tab in the bottom toolbar</action>
+     <action>Verify that the rows read in alphabetical order from the top: Game Pass, Gym, iCloud+, Netflix, Spotify, The Paper</action>
+     <action>Tap the Settings tab in the bottom toolbar</action>
+     <action>Tap the current value shown at the right of the "Sort by" row to open its menu</action>
+     <action>Tap "Next payment"</action>
+     <action>Tap the Home tab in the bottom toolbar</action>
+     <action>Verify that the rows are no longer in alphabetical order</action>
+   </actions>
+</journey>

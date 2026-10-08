@@ -1,0 +1,22 @@
+<journey name="Add and edit a subscription">
+   <description>
+      Start state: empty app.
+      A subscription can be added from the empty Home screen, opened, and edited, and Home's total follows it.
+   </description>
+   <actions>
+     <action>Verify that Home shows "Add a subscription to start tracking recurring payments." and a total of $0.00</action>
+     <action>Tap the "Add subscription" button</action>
+     <action>Verify that a sheet titled "Add subscription" is shown with a Save button</action>
+     <action>Tap the Name field and type "Netflix"</action>
+     <action>Tap the Price field and type "22.99"</action>
+     <action>Verify that the sheet shows a line beginning "Your next payment will be" followed by a date</action>
+     <action>Tap "Save"</action>
+     <action>Verify that the sheet has closed, Home lists a row named "Netflix" showing $22.99, and the large total at the top is $22.99</action>
+     <action>Tap the "Netflix" row</action>
+     <action>Verify that a detail sheet shows "Netflix" and a "Paid so far" line</action>
+     <action>Tap "Edit"</action>
+     <action>Clear the Price field and type "25"</action>
+     <action>Tap "Save"</action>
+     <action>Verify that the "Netflix" row on Home now shows $25.00</action>
+   </actions>
+</journey>

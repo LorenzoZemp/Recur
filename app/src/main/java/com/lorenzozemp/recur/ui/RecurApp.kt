@@ -392,6 +392,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 ) {
                     EmojiPickerContent(
                         selection = editor.draft.emoji,
+                        onJump = { scope.launch { pickerState.expand() } },
                         onPick = { emoji ->
                             viewModel.setDraftEmoji(emoji)
                             // Let the sheet slide away before it is removed.

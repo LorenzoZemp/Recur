@@ -28,19 +28,31 @@ Everything stays on your device. No accounts, no servers, and no cloud backup.
 Kotlin · Jetpack Compose · Material 3 Expressive · Room · DataStore · AlarmManager
 
 - **One-way data flow.** A single view model owns state. Screens call named actions and never write to the database directly.
-- **Billing maths stays pure.** Dates are calendar days worked out from the start date, so month-ends stay correct, and the tests use a fixed date.
+- **Billing maths stays pure.** Dates are calendar days worked out from the start date, so month-ends stay correct, and the unit tests use a fixed date.
 - **One alarm for reminders.** The app keeps a single alarm for the next reminder and sets it again after a restart or a clock change.
 
 ## Running it
 
 Open the folder in Android Studio and run the **app** configuration on an Android 16 (API 36) or later emulator or device.
 
-```bash
-# Unit tests (no emulator needed)
-./gradlew :app:testDebugUnitTest
+## Checking it
 
-# End-to-end UI tests (needs a running emulator)
-./gradlew :app:connectedDebugAndroidTest
+Unit tests cover the logic: billing dates, analytics, the calendar, reminders, sorting and the view model. They need no emulator:
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+The screens have no written UI tests. They are checked with [Journeys](https://developer.android.com/tools/agents/android-cli/journeys): plain-language scripts in `journeys/` that an AI agent carries out on an emulator using [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android run`, `android layout`, `android screen`).
+
+Each journey names its start state. With a debug build installed, set it with:
+
+```bash
+# Empty app
+adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver --ez clear true
+
+# The six sample subscriptions
+adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver
 ```
 
 From a terminal without a system Java, point Gradle at Android Studio's:
@@ -64,8 +76,7 @@ app/src/main/java/com/lorenzozemp/recur/
   reminders/   Alarm scheduling and notifications
   ui/          View model and screens
   ui/paper/    Shared components: paper screen, rows, toolbar
-app/src/test/         Unit tests
-app/src/androidTest/  End-to-end UI tests
-app/src/sharedTest/   Fakes used by both
+app/src/test/         Unit tests and their fakes
+journeys/             Plain-language journeys, run with Android CLI
 licenses/             Font licence
 ```

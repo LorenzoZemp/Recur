@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.graphics.shapes.Morph
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -183,8 +184,8 @@ private val heroShapes
         MaterialShapes.Flower,
     )
 
-/** How long the hero rests on one shape before morphing to the next. */
-private const val HERO_SHAPE_HOLD_MILLIS = 2_500L
+/** The hero starts a new morph this often, counting from the start of the last one. */
+private const val HERO_MORPH_EVERY_MILLIS = 2_000L
 
 /** How far the hero's shape turns during each morph, in degrees. */
 private const val HERO_TURN_PER_MORPH = 30f
@@ -236,10 +237,13 @@ fun EmojiHero(
     if (morphing && animate) {
         LaunchedEffect(Unit) {
             while (true) {
-                delay(HERO_SHAPE_HOLD_MILLIS)
-                progress.animateTo(1f, morphSpec)
-                morphsDone += 1
-                progress.snapTo(0f)
+                delay(HERO_MORPH_EVERY_MILLIS)
+                // Run the morph alongside the wait, so its length doesn't stretch the rhythm.
+                launch {
+                    progress.animateTo(1f, morphSpec)
+                    morphsDone += 1
+                    progress.snapTo(0f)
+                }
             }
         }
     } else if (progress.value != 0f) {

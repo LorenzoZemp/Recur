@@ -1,0 +1,17 @@
+<journey name="Swipe to delete, undo, and edit">
+   <description>
+      Start state: the six sample subscriptions.
+      Swiping a row left deletes it with an Undo, and swiping right opens it for editing.
+   </description>
+   <actions>
+     <action>Verify that Home lists a row named "Spotify"</action>
+     <action>Swipe the "Spotify" row all the way to the left</action>
+     <action>Verify that the "Spotify" row is gone and a message reading "Spotify deleted" with an "Undo" action is shown at the bottom</action>
+     <action>Tap "Undo"</action>
+     <action>Verify that the "Spotify" row is back in the list</action>
+     <action>Swipe the "Spotify" row all the way to the right</action>
+     <action>Verify that a sheet titled "Edit subscription" is shown and its Name field reads "Spotify"</action>
+     <action>Tap the close button at the top left of the sheet</action>
+     <action>Verify that the "Spotify" row is still in the list on Home</action>
+   </actions>
+</journey>

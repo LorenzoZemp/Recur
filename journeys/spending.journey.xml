@@ -1,0 +1,14 @@
+<journey name="Spending breakdown">
+   <description>
+      Start state: the six sample subscriptions.
+      Spending shows one projected yearly figure and each subscription's share of it.
+   </description>
+   <actions>
+     <action>Tap the Spending tab in the bottom toolbar</action>
+     <action>Verify that the screen shows one large yearly amount with a per month and per day line beneath it, and a "Cost breakdown" heading</action>
+     <action>Verify that each row under "Cost breakdown" shows a subscription name, a yearly amount, a percentage "of projected spending" and a bar</action>
+     <action>Verify that the "Gym" row is listed above the "iCloud+" row</action>
+     <action>Tap the "Netflix" row</action>
+     <action>Verify that a detail sheet shows "Netflix" and a "Paid so far" line</action>
+   </actions>
+</journey>

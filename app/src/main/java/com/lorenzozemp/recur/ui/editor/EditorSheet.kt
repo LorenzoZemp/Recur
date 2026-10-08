@@ -178,6 +178,7 @@ fun EditorSheetContent(
                 DraftTextField(
                     value = draft.name,
                     onValueChange = actions.onName,
+                    tidy = SubscriptionDraft::sanitizeNameInput,
                     label = stringResource(R.string.editor_name),
                     placeholder = "Netflix",
                     keyboardOptions = KeyboardOptions(
@@ -305,9 +306,9 @@ private fun ReminderGroup(
 /**
  * A right-aligned text field inside a row.
  *
- * It keeps its own cursor position and only takes the text back from the
- * draft when the two differ, which happens when the view model tidies what
- * was typed (collapsing a pasted line break, trimming to the length limit).
+ * It keeps its own text and cursor so fast typing is never lost, and applies
+ * [tidy] to what is typed (collapsing a pasted line break, trimming to the
+ * length limit) before showing it.
  */
 @Composable
 private fun DraftTextField(
@@ -319,9 +320,25 @@ private fun DraftTextField(
     keyboardActions: KeyboardActions,
     modifier: Modifier = Modifier,
     tabular: Boolean = false,
+    tidy: (String) -> String = { it },
 ) {
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    // Typed text reaches the draft and comes back a frame later. Until then
+    // `value` is behind the field, and copying it in would undo the newest
+    // keystrokes. So the field only takes `value` when it has changed to
+    // something the field didn't send itself, such as a different draft.
+    val sent = remember { mutableListOf<String>() }
+    var seen by remember { mutableStateOf(value) }
+    if (value != seen) {
+        seen = value
+        val echo = sent.lastIndexOf(value)
+        if (echo >= 0) {
+            repeat(echo + 1) { sent.removeAt(0) }
+        } else if (field.text != value) {
+            sent.clear()
+            field = TextFieldValue(value, TextRange(value.length))
+        }
+    }
     val colors = MaterialTheme.colorScheme
     val style = (if (tabular) RecurType.bodyLargeTabular else RecurType.bodyLarge)
         .copy(color = colors.onSurface, textAlign = TextAlign.End)
@@ -329,8 +346,15 @@ private fun DraftTextField(
     BasicTextField(
         value = field,
         onValueChange = {
-            field = it
-            if (it.text != value) onValueChange(it.text)
+            // Tidy here, before the text is shown, so the draft never has to correct the field.
+            val tidied = tidy(it.text)
+            val next = if (tidied == it.text) it else TextFieldValue(tidied, TextRange(tidied.length))
+            val changed = next.text != field.text
+            field = next
+            if (changed) {
+                sent += next.text
+                onValueChange(next.text)
+            }
         },
         modifier = modifier.heightIn(min = 40.dp).semantics { contentDescription = label },
         textStyle = style,
