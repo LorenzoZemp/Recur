@@ -29,6 +29,7 @@ import com.lorenzozemp.recur.data.AppEnvironment
 import com.lorenzozemp.recur.data.UserPreferences
 import com.lorenzozemp.recur.domain.MoneyFormatter
 import com.lorenzozemp.recur.domain.NameOrdering
+import com.lorenzozemp.recur.domain.PaymentFrequency
 import com.lorenzozemp.recur.domain.RelativeDay
 import com.lorenzozemp.recur.domain.Subscription
 import com.lorenzozemp.recur.domain.WidgetSummary
@@ -95,6 +96,27 @@ internal suspend fun loadWidgetSource(context: Context): @Composable () -> Widge
         val environment by container.environment.environment.collectAsState()
         WidgetSource(subscriptions, preferences, environment)
     }
+}
+
+/**
+ * Made-up subscriptions for the picture shown in the widget picker, so the
+ * preview looks the same for everyone and never shows a person's own data.
+ */
+internal fun previewWidgetSource(context: Context): WidgetSource {
+    val environment = (context.applicationContext as RecurApplication).container.environment.environment.value
+    val today = environment.today
+    fun sample(name: String, emoji: String, price: Double, daysAway: Long) = Subscription(
+        name = name, frequency = PaymentFrequency.Monthly, emoji = emoji, price = price,
+        // Started a month before its next payment, so that payment falls [daysAway] days from now.
+        startDate = today.plusDays(daysAway).minusMonths(1),
+    )
+    val subscriptions = listOf(
+        sample("Netflix", "🎬", 22.99, daysAway = 1),
+        sample("Spotify", "🎧", 13.99, daysAway = 4),
+        sample("iCloud+", "☁️", 4.49, daysAway = 7),
+        sample("Gym", "🏋️", 45.94, daysAway = 13),
+    )
+    return WidgetSource(subscriptions, UserPreferences(), environment)
 }
 
 /** The handful of colour roles the widgets use, each with a light and a dark value. */

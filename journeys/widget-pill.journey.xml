@@ -1,0 +1,17 @@
+<journey name="Pill widget">
+   <description>
+      Start state: the six sample subscriptions, and a Payments pill widget on the home screen with free space to its right (see "Widgets" in the README).
+      The pill shows more as it gets wider, and its add button opens a new subscription.
+   </description>
+   <actions>
+     <action>Go to the home screen page that shows the Recur Payments pill widget</action>
+     <action>Verify that the pill shows an amount of money, a count of payments, and a round add button</action>
+     <action>Touch and hold the pill until resize handles appear, then drag its right handle to the right edge of the screen</action>
+     <action>Tap an empty part of the home screen to finish resizing</action>
+     <action>Verify that the pill now shows "Left this month", an amount, an emoji with a subscription name and a day, and the add button</action>
+     <action>Tap the pill's add button</action>
+     <action>Verify that Recur opens on an "Add subscription" form with an empty name and a "Save" button</action>
+     <action>Close the form without saving, return to the home screen page with the pill, and tap the subscription name shown in the pill</action>
+     <action>Verify that Recur opens showing a detail sheet for that subscription</action>
+   </actions>
+</journey>

@@ -12,6 +12,7 @@ import android.graphics.RectF
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -53,6 +54,9 @@ import com.lorenzozemp.recur.R
 abstract class ShapeWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
+    // The widget picker draws its preview at this size.
+    override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(180.dp, 180.dp)))
+
     protected abstract val shape: RoundedPolygon
 
     @Composable
@@ -62,25 +66,34 @@ abstract class ShapeWidget : GlanceAppWidget() {
         val source = loadWidgetSource(context)
         provideContent {
             val data = source()
-            RecurWidgetTheme(context, data.preferences) {
-                val size = LocalSize.current
-                // The shape stays square, as large as the smaller side allows.
-                val side = minOf(size.width, size.height)
-                val pixels = (side.value * context.resources.displayMetrics.density).toInt().coerceIn(64, MaxPixels)
-                Box(
-                    modifier = GlanceModifier.fillMaxSize().clickable(openApp(context)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        provider = ImageProvider(shapeBitmap(shape, pixels)),
-                        // Decorative: the text on top is what gets read out.
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(LocalWidgetColors.current.container),
-                        modifier = GlanceModifier.size(side),
-                    )
-                    ShapeContent(context, data, side)
-                }
-            }
+            RecurWidgetTheme(context, data.preferences) { Shaped(context, data) }
+        }
+    }
+
+    /** The picture shown in the widget picker, drawn from sample data. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val data = previewWidgetSource(context)
+        provideContent { RecurWidgetTheme(context, data.preferences) { Shaped(context, data) } }
+    }
+
+    @Composable
+    private fun Shaped(context: Context, data: WidgetSource) {
+        val size = LocalSize.current
+        // The shape stays square, as large as the smaller side allows.
+        val side = minOf(size.width, size.height)
+        val pixels = (side.value * context.resources.displayMetrics.density).toInt().coerceIn(64, MaxPixels)
+        Box(
+            modifier = GlanceModifier.fillMaxSize().clickable(openApp(context)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(shapeBitmap(shape, pixels)),
+                // Decorative: the text on top is what gets read out.
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(LocalWidgetColors.current.container),
+                modifier = GlanceModifier.size(side),
+            )
+            ShapeContent(context, data, side)
         }
     }
 

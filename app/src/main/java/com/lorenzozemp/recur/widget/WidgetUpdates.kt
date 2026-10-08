@@ -40,10 +40,33 @@ object RecurWidgets {
     }
 
     /**
+     * Gives the widget picker a real picture of each widget. Android limits
+     * how often an app may do this, so it is done once per installed version.
+     */
+    private suspend fun publishPreviews(context: Context) {
+        val store = context.getSharedPreferences("widget_previews", Context.MODE_PRIVATE)
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        if (store.getLong(PublishedVersionKey, -1) == version) return
+        val manager = GlanceAppWidgetManager(context)
+        // Android may refuse when asked too often; if so, try again next launch.
+        val published = runCatching {
+            receivers.all { manager.setWidgetPreviews(it) == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS }
+        }.getOrDefault(false)
+        if (published) store.edit().putLong(PublishedVersionKey, version).apply()
+    }
+
+    private const val PublishedVersionKey = "published_version"
+    private val receivers = listOf(
+        PaymentsWidgetReceiver::class, PillWidgetReceiver::class, ArchWidgetReceiver::class,
+        CloverWidgetReceiver::class, CalendarWidgetReceiver::class,
+    )
+
+    /**
      * Follows the saved data for as long as the app's process lives. Only
      * Recur itself changes that data, so this catches every change.
      */
     fun keepCurrent(context: Context, container: AppContainer) {
+        scope.launch { publishPreviews(context.applicationContext) }
         scope.launch {
             combine(
                 container.repository.subscriptions,

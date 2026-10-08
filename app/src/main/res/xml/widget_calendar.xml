@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Needs four cells each way to fit a month of days and the footer. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/glance_default_loading_layout"
     android:description="@string/widget_calendar_description"
     android:minWidth="245dp"
     android:minHeight="250dp"

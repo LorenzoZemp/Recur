@@ -3,6 +3,7 @@ package com.lorenzozemp.recur.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -59,6 +60,9 @@ import java.time.ZoneId
 class CalendarWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
+    // The widget picker draws its preview at this size.
+    override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(380.dp, 400.dp)))
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val source = loadWidgetSource(context)
         provideContent {
@@ -66,6 +70,12 @@ class CalendarWidget : GlanceAppWidget() {
             val view = CalendarView.from(currentState<Preferences>(), data.today)
             RecurWidgetTheme(context, data.preferences) { Content(context, data, view) }
         }
+    }
+
+    /** The picture shown in the widget picker, drawn from sample data. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val data = previewWidgetSource(context)
+        provideContent { RecurWidgetTheme(context, data.preferences) { Content(context, data, CalendarView(java.time.YearMonth.from(data.today), data.today)) } }
     }
 
     @Composable

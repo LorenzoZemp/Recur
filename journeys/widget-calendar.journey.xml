@@ -1,0 +1,18 @@
+<journey name="Calendar widget">
+   <description>
+      Start state: the six sample subscriptions, and a Calendar widget on the home screen that has not been touched today (see "Widgets" in the README).
+      The arrows change month, tapping a day selects it, and the footer says what is due.
+   </description>
+   <actions>
+     <action>Go to the home screen page that shows the Recur Calendar widget</action>
+     <action>Verify that the widget's title is the current month and year, that today's date is highlighted, and that some days have a dot under them</action>
+     <action>Tap the widget's next month arrow</action>
+     <action>Verify that the title shows the following month, no day is highlighted, and the footer shows that month's name with a count of payments and a total</action>
+     <action>Tap the widget's previous month arrow</action>
+     <action>Verify that the title shows the current month again and today's date is highlighted</action>
+     <action>Tap a day in the widget that has a dot under it and is not today</action>
+     <action>Verify that the tapped day is highlighted, today now has a ring around it, and the footer shows that day with a subscription name and a price</action>
+     <action>Tap the widget's footer</action>
+     <action>Verify that Recur opens showing a detail sheet for the subscription named in the footer</action>
+   </actions>
+</journey>

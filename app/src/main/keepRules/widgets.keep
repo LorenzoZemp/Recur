@@ -1,0 +1,16 @@
+# The home-screen widgets are drawn by Glance, which runs its work through
+# WorkManager. Both create a few classes by name at run time, through a
+# constructor with no arguments. The shrinker can't see those calls, so it
+# removes the constructors and the widgets stay on their loading spinner.
+
+# WorkManager's way of combining a job's inputs.
+-keep class * extends androidx.work.InputMerger { <init>(); }
+
+# What runs when a widget's arrow or day is tapped (CalendarAction).
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
+
+# Glance remembers which widget class draws each placed widget by the class's
+# name. If the shrinker renames the classes, an app update can leave a placed
+# calendar drawn by the payments widget's code. Keeping the names stops that.
+-keepnames class * extends androidx.glance.appwidget.GlanceAppWidget
+-keepnames class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver

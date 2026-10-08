@@ -1,0 +1,14 @@
+<journey name="Arch and Clover widgets">
+   <description>
+      Start state: the six sample subscriptions, and an Arch widget and a Clover widget on the home screen (see "Widgets" in the README).
+      Both show this month's numbers inside a shape instead of a rounded rectangle.
+   </description>
+   <actions>
+     <action>Go to the home screen page that shows the Recur Arch and Clover widgets</action>
+     <action>Verify that the Arch widget is arch shaped, rounded at the top and flatter at the bottom, and shows "Left this month", an amount of money and a count of payments</action>
+     <action>Verify that the Clover widget is a scalloped clover shape and shows a large number above "payments left" and "this month"</action>
+     <action>Verify that the count of payments on the Arch widget is the same number as the large number on the Clover widget</action>
+     <action>Tap the Clover widget</action>
+     <action>Verify that Recur opens</action>
+   </actions>
+</journey>

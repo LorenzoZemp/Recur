@@ -55,6 +55,17 @@ adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver --ez clear tr
 adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver
 ```
 
+### Widgets
+
+The home-screen widgets have journeys too (`journeys/widget-*.journey.xml`). Each one starts with a widget already on the home screen. With a debug build installed and Recur open, ask the launcher to add one, then tap "Add to home screen" in the prompt it shows:
+
+```bash
+# Payments, Pill, Arch, Clover or Calendar
+adb shell am broadcast -n com.lorenzozemp.recur/.DebugPinWidgetReceiver --es widget Payments
+```
+
+Pressing Home afterwards lands on the first home page; the new widget is usually on the next one.
+
 From a terminal without a system Java, point Gradle at Android Studio's:
 
 ```bash
@@ -76,6 +87,7 @@ app/src/main/java/com/lorenzozemp/recur/
   reminders/   Alarm scheduling and notifications
   ui/          View model and screens
   ui/paper/    Shared components: paper screen, rows, toolbar
+  widget/      Home-screen widgets, built with Glance
 app/src/test/         Unit tests and their fakes
 journeys/             Plain-language journeys, run with Android CLI
 licenses/             Font licence

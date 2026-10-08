@@ -3,6 +3,7 @@ package com.lorenzozemp.recur.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -41,6 +42,9 @@ import com.lorenzozemp.recur.domain.WidgetSummary
 class PillWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
+    // The widget picker draws its preview at this size.
+    override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(190.dp, 84.dp)))
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val source = loadWidgetSource(context)
         provideContent {
@@ -50,6 +54,12 @@ class PillWidget : GlanceAppWidget() {
     }
 
     private enum class Width { Small, Medium, Large }
+
+    /** The picture shown in the widget picker, drawn from sample data. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val data = previewWidgetSource(context)
+        provideContent { RecurWidgetTheme(context, data.preferences) { Content(context, data) } }
+    }
 
     @Composable
     private fun Content(context: Context, data: WidgetSource) {

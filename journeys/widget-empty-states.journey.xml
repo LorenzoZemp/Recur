@@ -1,0 +1,14 @@
+<journey name="Widgets with nothing added">
+   <description>
+      Start state: an empty app, and a Payments widget, a Payments pill widget, an Arch widget and a Clover widget on the home screen (see "Widgets" in the README).
+      With no subscriptions the widgets ask for one instead of showing a total.
+   </description>
+   <actions>
+     <action>Go to the home screen page that shows the Recur widgets</action>
+     <action>Verify that the Payments widget shows "Left this month" and "Add subscriptions in Recur", with no amount of money</action>
+     <action>Verify that the Arch widget and the Clover widget each show "Add subscriptions in Recur"</action>
+     <action>Verify that the pill shows "Add a subscription" beside its add button, with no amount of money</action>
+     <action>Tap the pill's add button</action>
+     <action>Verify that Recur opens on an "Add subscription" form</action>
+   </actions>
+</journey>

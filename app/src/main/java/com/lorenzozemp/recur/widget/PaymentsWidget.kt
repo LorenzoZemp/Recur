@@ -3,6 +3,7 @@ package com.lorenzozemp.recur.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -42,12 +43,21 @@ class PaymentsWidget : GlanceAppWidget() {
     // width and the amount can be fitted to the space it actually has.
     override val sizeMode = SizeMode.Exact
 
+    // The widget picker draws its preview at this size.
+    override val previewSizeMode = SizeMode.Responsive(setOf(DpSize(180.dp, 180.dp)))
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val source = loadWidgetSource(context)
         provideContent {
             val data = source()
             RecurWidgetTheme(context, data.preferences) { Content(context, data) }
         }
+    }
+
+    /** The picture shown in the widget picker, drawn from sample data. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val data = previewWidgetSource(context)
+        provideContent { RecurWidgetTheme(context, data.preferences) { Content(context, data) } }
     }
 
     @Composable

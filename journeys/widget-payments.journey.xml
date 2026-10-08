@@ -1,0 +1,19 @@
+<journey name="Payments widget">
+   <description>
+      Start state: the six sample subscriptions, and a Payments widget on the home screen (see "Widgets" in the README for how to place one).
+      The widget shows what is left to pay this month, grows a list of upcoming payments when stretched wider, and opens Recur when tapped.
+   </description>
+   <actions>
+     <action>Go to the home screen page that shows the Recur Payments widget</action>
+     <action>Verify that the widget shows "Left this month", an amount of money, and a count of payments</action>
+     <action>Touch and hold the Payments widget until resize handles appear, then drag its right handle to the right edge of the screen</action>
+     <action>Tap an empty part of the home screen to finish resizing</action>
+     <action>Verify that the widget now also shows an "Upcoming" list in which each row has an emoji, a subscription name, a day and a price</action>
+     <action>Swipe up inside the "Upcoming" list</action>
+     <action>Verify that the list has scrolled to later payments while "Left this month" and its amount have stayed in place</action>
+     <action>Tap the first row visible in the "Upcoming" list</action>
+     <action>Verify that Recur opens showing a detail sheet for the subscription named on that row</action>
+     <action>Close the sheet, return to the home screen page with the Payments widget, and tap the amount under "Left this month"</action>
+     <action>Verify that Recur opens</action>
+   </actions>
+</journey>
