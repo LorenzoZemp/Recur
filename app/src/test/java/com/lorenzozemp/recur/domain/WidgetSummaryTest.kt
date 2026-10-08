@@ -122,13 +122,13 @@ class WidgetSummaryTest {
     @Test fun fittedKeepsCentsWhenTheyFitAndRoundsWhenTheyDoNot() {
         val money = MoneyFormatter(australia)
 
-        assertEquals("$87.41", money.fitted(87.41, maxCharacters = 6))
-        assertEquals("$87", money.fitted(87.41, maxCharacters = 5))
-        assertEquals("$88", money.fitted(87.5, maxCharacters = 5))
-        assertEquals("$1,552", money.fitted(1552.46, maxCharacters = 7))
+        assertEquals("$87.41", money.fitted(87.41) { it.length <= 6 })
+        assertEquals("$87", money.fitted(87.41) { it.length <= 5 })
+        assertEquals("$88", money.fitted(87.5) { it.length <= 5 })
+        assertEquals("$1,552", money.fitted(1552.46) { it.length <= 7 })
     }
 
     @Test fun nothingToPayAlwaysReadsAsZeroWithoutCents() {
-        assertEquals("$0", MoneyFormatter(australia).fitted(0.0, maxCharacters = 20))
+        assertEquals("$0", MoneyFormatter(australia).fitted(0.0) { true })
     }
 }

@@ -103,8 +103,7 @@ class PaymentsWidget : GlanceAppWidget() {
             WidgetText(context.getString(R.string.widget_left_this_month), 14.sp, colors.dim, weight = FontWeight.Medium)
             Spacer(GlanceModifier.height(4.dp))
             if (summary.hasSubscriptions) {
-                val amount = fitAmount(context, data.money, summary.total, width, amountSize)
-                WidgetText(amount.text, amount.size, colors.ink, weight = FontWeight.Bold)
+                Figure(amountPicture(context, data.money, summary.total, width, amountSize.toFloat()), colors.ink)
                 Spacer(GlanceModifier.height(4.dp))
                 WidgetText(data.paymentCountLabel(context, summary), 12.sp, colors.dim)
             } else {

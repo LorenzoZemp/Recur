@@ -238,7 +238,7 @@ class CalendarWidget : GlanceAppWidget() {
             }
             Spacer(GlanceModifier.width(8.dp))
             // Room for cents here, so only a zero is shortened.
-            WidgetText(if (total == 0.0) data.money.formatWhole(0.0) else data.money.format(total), 20.sp, colors.ink, weight = FontWeight.Bold)
+            Figure(figurePicture(context, if (total == 0.0) data.money.formatWhole(0.0) else data.money.format(total), sizeSp = 20f), colors.ink)
         }
     }
 

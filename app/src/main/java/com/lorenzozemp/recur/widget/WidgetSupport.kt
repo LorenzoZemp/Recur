@@ -1,6 +1,11 @@
 package com.lorenzozemp.recur.widget
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -11,10 +16,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.action.Action
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.layout.height
+import androidx.glance.layout.width
 import androidx.glance.color.ColorProvider
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -40,6 +50,7 @@ import com.lorenzozemp.recur.ui.theme.RecurDarkColors
 import com.lorenzozemp.recur.ui.theme.RecurLightColors
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import kotlin.math.ceil
 import java.util.UUID
 
 // Shared by every widget: where the data comes from, the colours, the text
@@ -174,21 +185,71 @@ internal fun WidgetText(
     )
 }
 
-/** A headline amount and the size to draw it at so it fits [width]. */
-internal class FittedAmount(val text: String, val size: TextUnit)
+/**
+ * A number drawn as a picture in Recur's own typeface.
+ *
+ * A widget's text is drawn by the launcher, which can only use the phone's
+ * built-in fonts. The rounded Google Sans Flex figures are part of how Recur
+ * looks, so the few big numbers are drawn here and sent over as pictures.
+ * Everything else stays ordinary text.
+ */
+internal class FigurePicture(val text: String, val bitmap: Bitmap, val width: Dp, val height: Dp)
+
+private fun figurePaint(context: Context, sizeSp: Float): Paint {
+    val metrics = context.resources.displayMetrics
+    // Text follows the phone's font-size setting, so the picture does too, up
+    // to a point: beyond this a large setting would push it out of the widget.
+    val fontScale = context.resources.configuration.fontScale.coerceAtMost(MaxFigureFontScale)
+    return Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        typeface = context.resources.getFont(R.font.google_sans_flex)
+        // One font file holds every weight and roundness: bold, with fully
+        // rounded ends, is the cut the app uses for money.
+        fontVariationSettings = "'ROND' 100, 'wght' 700"
+        textSize = sizeSp * metrics.density * fontScale
+        // Every digit the same width, so amounts don't shift as they change.
+        fontFeatureSettings = "tnum"
+        // White, so the widget can tint it with whatever the theme's text colour is.
+        color = Color.WHITE
+    }
+}
+
+private const val MaxFigureFontScale = 1.3f
+
+/** Draws [text] at [sizeSp]. */
+internal fun figurePicture(context: Context, text: String, sizeSp: Float): FigurePicture {
+    val paint = figurePaint(context, sizeSp)
+    val font = paint.fontMetrics
+    val width = ceil(paint.measureText(text)).toInt().coerceAtLeast(1)
+    val height = ceil(font.descent - font.ascent).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    Canvas(bitmap).drawText(text, 0f, -font.ascent, paint)
+    val density = context.resources.displayMetrics.density
+    return FigurePicture(text, bitmap, (width / density).dp, (height / density).dp)
+}
 
 /**
- * Picks cents or whole units, then shrinks the text if even that is too wide.
- *
- * A bold digit is roughly 0.6 of its font size wide. The estimate also allows
- * for the person's font-size setting, since sp text grows with it.
+ * A headline amount that fits [maxWidth]: with cents if they fit at
+ * [sizeSp], rounded to whole units if not, and made smaller only if even the
+ * rounded amount is too wide.
  */
-internal fun fitAmount(context: Context, money: MoneyFormatter, amount: Double, width: Dp, baseSize: Int): FittedAmount {
-    val fontScale = context.resources.configuration.fontScale
-    val characterWidth = baseSize * 0.6f * fontScale
-    val text = money.fitted(amount, maxCharacters = (width.value / characterWidth).toInt())
-    val largestThatFits = width.value / (text.length * 0.6f * fontScale)
-    return FittedAmount(text, minOf(baseSize.toFloat(), largestThatFits).sp)
+internal fun amountPicture(context: Context, money: MoneyFormatter, amount: Double, maxWidth: Dp, sizeSp: Float): FigurePicture {
+    val available = maxWidth.value * context.resources.displayMetrics.density
+    val paint = figurePaint(context, sizeSp)
+    val text = money.fitted(amount) { paint.measureText(it) <= available }
+    val measured = paint.measureText(text)
+    val size = if (measured <= available) sizeSp else sizeSp * available / measured
+    return figurePicture(context, text, size)
+}
+
+/** Shows a [FigurePicture], tinted, and read out as the text it pictures. */
+@Composable
+internal fun Figure(picture: FigurePicture, color: ColorProvider, modifier: GlanceModifier = GlanceModifier) {
+    Image(
+        provider = ImageProvider(picture.bitmap),
+        contentDescription = picture.text,
+        colorFilter = ColorFilter.tint(color),
+        modifier = modifier.width(picture.width).height(picture.height),
+    )
 }
 
 internal fun openApp(context: Context): Action = actionStartActivity(MainActivity.openAppIntent(context))

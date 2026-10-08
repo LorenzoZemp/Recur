@@ -97,12 +97,12 @@ enum class RelativeDay {
 /**
  * Chooses between "$87.41" and "$87" for a widget's headline amount.
  *
- * Widgets can't measure their text, so the space is given as a number of
- * characters. Cents are kept when the full amount fits; otherwise the amount
- * is rounded to the nearest whole unit. Nothing reads as "$0", never "$0.00".
+ * Cents are kept when the full amount fits the space; otherwise the amount is
+ * rounded to the nearest whole unit. The caller says what fits, because only
+ * it knows the font and the width. Nothing reads as "$0", never "$0.00".
  */
-fun MoneyFormatter.fitted(amount: Double, maxCharacters: Int): String {
+fun MoneyFormatter.fitted(amount: Double, fits: (String) -> Boolean): String {
     if (amount == 0.0) return formatWhole(amount)
     val full = format(amount)
-    return if (full.length <= maxCharacters) full else formatWhole(amount)
+    return if (fits(full)) full else formatWhole(amount)
 }

@@ -120,8 +120,7 @@ class ArchWidget : ShapeWidget() {
             WidgetText(context.getString(R.string.widget_left_this_month), 12.sp, colors.dim, weight = FontWeight.Medium)
             Spacer(GlanceModifier.height(2.dp))
             if (summary.hasSubscriptions) {
-                val amount = fitAmount(context, data.money, summary.total, textWidth, baseSize = 44)
-                WidgetText(amount.text, amount.size, colors.ink, weight = FontWeight.Bold)
+                Figure(amountPicture(context, data.money, summary.total, textWidth, sizeSp = 44f), colors.ink)
                 Spacer(GlanceModifier.height(2.dp))
                 WidgetText(data.paymentCountLabel(context, summary), 12.sp, colors.dim)
             } else {
@@ -141,7 +140,7 @@ class CloverWidget : ShapeWidget() {
         val summary = data.summary(upcomingLimit = 0)
         Column(modifier = GlanceModifier.width(side * 0.62f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (summary.hasSubscriptions) {
-                WidgetText(summary.paymentCount.toString(), 56.sp, colors.ink, weight = FontWeight.Bold)
+                Figure(figurePicture(context, summary.paymentCount.toString(), sizeSp = 56f), colors.ink)
                 WidgetText(
                     context.resources.getQuantityString(R.plurals.widget_payments_left, summary.paymentCount),
                     12.sp, colors.dim, weight = FontWeight.Medium,
