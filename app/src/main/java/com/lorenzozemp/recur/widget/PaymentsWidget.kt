@@ -29,7 +29,6 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.WidgetPayment
 import com.lorenzozemp.recur.domain.WidgetSummary
@@ -78,12 +77,13 @@ class PaymentsWidget : GlanceAppWidget() {
                 .clickable(openApp(context)),
         ) {
             if (showsList) {
-                val totalWidth = minOf(134.dp, inner * 0.4f)
-                Total(context, data, summary, width = totalWidth, amountSize = 34, modifier = GlanceModifier.width(totalWidth))
-                Spacer(GlanceModifier.width(16.dp))
-                Upcoming(context, data, summary.upcoming, GlanceModifier.defaultWeight())
+                // A little under half for the total leaves the list room for a name and a price.
+                val totalWidth = (inner * 0.42f).coerceIn(120.dp, 170.dp)
+                Total(context, data, summary, totalWidth, largestAmount = 36f, modifier = GlanceModifier.width(totalWidth))
+                Spacer(GlanceModifier.width(ColumnGap))
+                Upcoming(context, data, summary.upcoming, width = inner - totalWidth - ColumnGap, GlanceModifier.defaultWeight())
             } else {
-                Total(context, data, summary, width = inner, amountSize = 40, modifier = GlanceModifier.fillMaxWidth())
+                Total(context, data, summary, inner, largestAmount = 46f, modifier = GlanceModifier.fillMaxWidth())
             }
         }
     }
@@ -95,37 +95,43 @@ class PaymentsWidget : GlanceAppWidget() {
         data: WidgetSource,
         summary: WidgetSummary,
         width: Dp,
-        amountSize: Int,
+        largestAmount: Float,
         modifier: GlanceModifier,
     ) {
         val colors = LocalWidgetColors.current
         Column(modifier = modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-            WidgetText(context.getString(R.string.widget_left_this_month), 14.sp, colors.dim, weight = FontWeight.Medium)
-            Spacer(GlanceModifier.height(4.dp))
+            WidgetText(context.getString(R.string.widget_left_this_month), 14f, colors.dim, cut = Cut.Emphasis, maxWidth = width)
+            Spacer(GlanceModifier.height(GroupGap))
             if (summary.hasSubscriptions) {
-                Figure(amountPicture(context, data.money, summary.total, width, amountSize.toFloat()), colors.ink)
-                Spacer(GlanceModifier.height(4.dp))
-                WidgetText(data.paymentCountLabel(context, summary), 12.sp, colors.dim)
+                // The launcher's cells vary from phone to phone, so the amount grows
+                // to use the width it was given instead of sitting small in a big cell.
+                val amount = amountPicture(
+                    context, data.money, summary.total, width,
+                    largest = largestAmount, smallestWithCents = largestAmount * 0.72f,
+                )
+                Picture(amount, colors.ink)
+                Spacer(GlanceModifier.height(GroupGap))
+                WidgetText(data.paymentCountLabel(context, summary), 12f, colors.dim, maxWidth = width)
             } else {
-                WidgetText(context.getString(R.string.widget_add_in_recur), 18.sp, colors.ink, weight = FontWeight.Bold, maxLines = 3)
+                WidgetText(context.getString(R.string.widget_add_in_recur), 18f, colors.ink, cut = Cut.Figure, maxWidth = width, maxLines = 3)
             }
         }
     }
 
     @Composable
-    private fun Upcoming(context: Context, data: WidgetSource, payments: List<WidgetPayment>, modifier: GlanceModifier) {
+    private fun Upcoming(context: Context, data: WidgetSource, payments: List<WidgetPayment>, width: Dp, modifier: GlanceModifier) {
         val colors = LocalWidgetColors.current
         Column(modifier = modifier.fillMaxHeight()) {
-            WidgetText(context.getString(R.string.widget_upcoming), 12.sp, colors.dim, weight = FontWeight.Medium)
-            Spacer(GlanceModifier.height(4.dp))
+            WidgetText(context.getString(R.string.widget_upcoming), 12f, colors.dim, cut = Cut.Emphasis)
+            Spacer(GlanceModifier.height(GroupGap / 2))
             if (payments.isEmpty()) {
                 // Only free subscriptions: there is a list, but nothing to pay.
-                WidgetText(context.getString(R.string.widget_no_upcoming), 12.sp, colors.ink, maxLines = 2)
+                WidgetText(context.getString(R.string.widget_no_upcoming), 12f, colors.ink, maxWidth = width, maxLines = 2)
             } else {
                 LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
                     // The same subscription can appear on several dates, so the id mixes both.
                     items(payments, itemId = { (it.subscriptionId.toString() + it.date).hashCode().toLong() }) { payment ->
-                        PaymentRow(context, data, payment)
+                        PaymentRow(context, data, payment, width)
                     }
                 }
             }
@@ -133,26 +139,35 @@ class PaymentsWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun PaymentRow(context: Context, data: WidgetSource, payment: WidgetPayment) {
+    private fun PaymentRow(context: Context, data: WidgetSource, payment: WidgetPayment, width: Dp) {
         val colors = LocalWidgetColors.current
+        val price = textPicture(context, data.money.format(payment.amount), 13f, Cut.Emphasis)
+        // The price is never cut short; a long name gives way to it.
+        val nameWidth = width - EmojiColumn - RowGap * 2 - price.width
         Row(
-            modifier = GlanceModifier.fillMaxWidth().height(44.dp).clickable(openSubscription(context, payment.subscriptionId)),
+            modifier = GlanceModifier.fillMaxWidth().height(RowHeight).clickable(openSubscription(context, payment.subscriptionId)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            WidgetText(payment.emoji, 20.sp, colors.ink)
-            Spacer(GlanceModifier.width(8.dp))
+            Emoji(payment.emoji, 20.sp, GlanceModifier.width(EmojiColumn))
+            Spacer(GlanceModifier.width(RowGap))
             Column(modifier = GlanceModifier.defaultWeight()) {
-                WidgetText(payment.name, 13.sp, colors.ink, weight = FontWeight.Medium)
-                WidgetText(data.dayLabel(context, payment.date), 12.sp, colors.dim)
+                WidgetText(payment.name, 13f, colors.ink, cut = Cut.Emphasis, maxWidth = nameWidth)
+                WidgetText(data.dayLabel(context, payment.date), 12f, colors.dim, maxWidth = nameWidth)
             }
-            Spacer(GlanceModifier.width(4.dp))
-            WidgetText(data.money.format(payment.amount), 13.sp, colors.ink, weight = FontWeight.Medium)
+            Spacer(GlanceModifier.width(RowGap))
+            Picture(price, colors.ink)
         }
     }
 
     private companion object {
         val Padding = 16.dp
         val ListBreakpoint = 250.dp
+        val ColumnGap = 16.dp
+        /** Between the label, the amount and the count, as in the design. */
+        val GroupGap = 8.dp
+        val RowHeight = 44.dp
+        val RowGap = 8.dp
+        val EmojiColumn = 28.dp
     }
 }
 

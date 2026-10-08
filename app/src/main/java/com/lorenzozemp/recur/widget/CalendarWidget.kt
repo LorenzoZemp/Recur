@@ -40,8 +40,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.TextAlign
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.CalendarBilling
 import com.lorenzozemp.recur.domain.CalendarDay
@@ -99,7 +97,10 @@ class CalendarWidget : GlanceAppWidget() {
             Header(context, data, view.month)
             Row(modifier = GlanceModifier.fillMaxWidth().height(WeekdayHeight), verticalAlignment = Alignment.CenterVertically) {
                 snapshot.weekdaySymbols.forEach { symbol ->
-                    WidgetText(symbol, 12.sp, colors.dim, GlanceModifier.defaultWeight(), FontWeight.Medium, align = TextAlign.Center)
+                    // A picture stretched to fill a column would be scaled up, so a box does the filling.
+                    Box(modifier = GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+                        WidgetText(symbol, 12f, colors.dim, cut = Cut.Emphasis)
+                    }
                 }
             }
             weeks.forEach { week ->
@@ -118,10 +119,9 @@ class CalendarWidget : GlanceAppWidget() {
     private fun Header(context: Context, data: WidgetSource, month: YearMonth) {
         val colors = LocalWidgetColors.current
         Row(modifier = GlanceModifier.fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
-            WidgetText(
-                data.dates.monthYear(month), 16.sp, colors.ink,
-                GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(openApp(context)), FontWeight.Medium,
-            )
+            Box(modifier = GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(openApp(context))) {
+                WidgetText(data.dates.monthYear(month), 16f, colors.ink, cut = Cut.Emphasis)
+            }
             MonthArrow(context, R.drawable.ic_chevron_left, R.string.widget_previous_month, CalendarAction.Previous)
             Spacer(GlanceModifier.width(8.dp))
             MonthArrow(context, R.drawable.ic_chevron_right, R.string.widget_next_month, CalendarAction.Next)
@@ -153,7 +153,7 @@ class CalendarWidget : GlanceAppWidget() {
         if (!day.isInDisplayedMonth) {
             // Days from the neighbouring months are shown faintly and can't be tapped.
             Box(modifier = modifier, contentAlignment = Alignment.Center) {
-                WidgetText(day.dayNumber.toString(), 13.sp, colors.faint, align = TextAlign.Center)
+                WidgetText(day.dayNumber.toString(), 13f, colors.faint)
             }
             return
         }
@@ -177,10 +177,9 @@ class CalendarWidget : GlanceAppWidget() {
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     WidgetText(
-                        day.dayNumber.toString(), 13.sp,
+                        day.dayNumber.toString(), 13f,
                         if (isSelected) colors.onAccent else colors.ink,
-                        weight = if (isSelected || day.isToday) FontWeight.Bold else FontWeight.Normal,
-                        align = TextAlign.Center,
+                        cut = if (isSelected || day.isToday) Cut.Figure else Cut.Regular,
                     )
                     // A dot marks a day with a payment. The spacer keeps every number at the same height.
                     if (day.paymentCount > 0) {
@@ -228,17 +227,21 @@ class CalendarWidget : GlanceAppWidget() {
                 .clickable(open),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Room for cents here, so only a zero is shortened.
+            val amount = textPicture(context, if (total == 0.0) data.money.formatWhole(0.0) else data.money.format(total), 20f, Cut.Figure)
+            val hasEmoji = payments.isNotEmpty()
+            // Whatever the amount and emoji leave is what the name may use before it is cut short.
+            val textWidth = LocalSize.current.width - Padding * 2 - 28.dp - amount.width - 8.dp - if (hasEmoji) 42.dp else 0.dp
             payments.firstOrNull()?.let {
-                WidgetText(it.emoji, 22.sp, colors.ink)
+                Emoji(it.emoji, 22.sp)
                 Spacer(GlanceModifier.width(10.dp))
             }
             Column(modifier = GlanceModifier.defaultWeight()) {
-                WidgetText(label, 12.sp, colors.dim, weight = FontWeight.Medium)
-                WidgetText(title, 14.sp, colors.ink, weight = FontWeight.Medium)
+                WidgetText(label, 12f, colors.dim, cut = Cut.Emphasis, maxWidth = textWidth)
+                WidgetText(title, 14f, colors.ink, cut = Cut.Emphasis, maxWidth = textWidth)
             }
             Spacer(GlanceModifier.width(8.dp))
-            // Room for cents here, so only a zero is shortened.
-            Figure(figurePicture(context, if (total == 0.0) data.money.formatWhole(0.0) else data.money.format(total), sizeSp = 20f), colors.ink)
+            Picture(amount, colors.ink)
         }
     }
 

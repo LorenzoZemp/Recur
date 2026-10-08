@@ -35,8 +35,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.TextAlign
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import com.lorenzozemp.recur.R
@@ -117,14 +115,14 @@ class ArchWidget : ShapeWidget() {
             modifier = GlanceModifier.width(textWidth).padding(top = side * 0.12f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WidgetText(context.getString(R.string.widget_left_this_month), 12.sp, colors.dim, weight = FontWeight.Medium)
-            Spacer(GlanceModifier.height(2.dp))
+            WidgetText(context.getString(R.string.widget_left_this_month), 12f, colors.dim, cut = Cut.Emphasis, maxWidth = textWidth)
+            Spacer(GlanceModifier.height(4.dp))
             if (summary.hasSubscriptions) {
-                Figure(amountPicture(context, data.money, summary.total, textWidth, sizeSp = 44f), colors.ink)
-                Spacer(GlanceModifier.height(2.dp))
-                WidgetText(data.paymentCountLabel(context, summary), 12.sp, colors.dim)
+                Picture(amountPicture(context, data.money, summary.total, textWidth, largest = 44f, smallestWithCents = 30f), colors.ink)
+                Spacer(GlanceModifier.height(4.dp))
+                WidgetText(data.paymentCountLabel(context, summary), 12f, colors.dim, maxWidth = textWidth)
             } else {
-                AddInRecur(context)
+                AddInRecur(context, textWidth)
             }
         }
     }
@@ -138,26 +136,27 @@ class CloverWidget : ShapeWidget() {
     override fun ShapeContent(context: Context, data: WidgetSource, side: Dp) {
         val colors = LocalWidgetColors.current
         val summary = data.summary(upcomingLimit = 0)
-        Column(modifier = GlanceModifier.width(side * 0.62f), horizontalAlignment = Alignment.CenterHorizontally) {
+        val textWidth = side * 0.62f
+        Column(modifier = GlanceModifier.width(textWidth), horizontalAlignment = Alignment.CenterHorizontally) {
             if (summary.hasSubscriptions) {
-                Figure(figurePicture(context, summary.paymentCount.toString(), sizeSp = 56f), colors.ink)
+                WidgetText(summary.paymentCount.toString(), 56f, colors.ink, cut = Cut.Figure)
                 WidgetText(
                     context.resources.getQuantityString(R.plurals.widget_payments_left, summary.paymentCount),
-                    12.sp, colors.dim, weight = FontWeight.Medium,
+                    12f, colors.dim, cut = Cut.Emphasis, maxWidth = textWidth,
                 )
-                WidgetText(context.getString(R.string.widget_this_month), 12.sp, colors.dim)
+                WidgetText(context.getString(R.string.widget_this_month), 12f, colors.dim, maxWidth = textWidth)
             } else {
-                AddInRecur(context)
+                AddInRecur(context, textWidth)
             }
         }
     }
 }
 
 @Composable
-private fun AddInRecur(context: Context) {
+private fun AddInRecur(context: Context, width: Dp) {
     WidgetText(
-        context.getString(R.string.widget_add_in_recur), 16.sp, LocalWidgetColors.current.ink,
-        weight = FontWeight.Bold, maxLines = 3, align = TextAlign.Center,
+        context.getString(R.string.widget_add_in_recur), 16f, LocalWidgetColors.current.ink,
+        cut = Cut.Figure, maxWidth = width, maxLines = 3, centered = true,
     )
 }
 

@@ -5,7 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -20,15 +23,14 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
+import androidx.glance.LocalContext
 import androidx.glance.ImageProvider
 import androidx.glance.action.Action
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.layout.height
 import androidx.glance.layout.width
 import androidx.glance.color.ColorProvider
-import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.lorenzozemp.recur.MainActivity
@@ -166,90 +168,133 @@ internal fun RecurWidgetTheme(context: Context, preferences: UserPreferences, co
     CompositionLocalProvider(LocalWidgetColors provides colors, content = content)
 }
 
-/** Text in the system font. Glance can't use the app's own typeface. */
-@Composable
-internal fun WidgetText(
-    text: String,
-    size: TextUnit,
-    color: ColorProvider,
-    modifier: GlanceModifier = GlanceModifier,
-    weight: FontWeight = FontWeight.Normal,
-    maxLines: Int = 1,
-    align: TextAlign = TextAlign.Start,
-) {
-    Text(
-        text = text,
-        modifier = modifier,
-        maxLines = maxLines,
-        style = TextStyle(color = color, fontSize = size, fontWeight = weight, textAlign = align),
-    )
+/**
+ * The cuts of Google Sans Flex the widgets use. One font file holds every
+ * weight and roundness, so a cut is just a pair of settings.
+ */
+internal enum class Cut(val settings: String) {
+    Regular("'ROND' 0, 'wght' 400"),
+    /** Labels and row titles. */
+    Emphasis("'ROND' 0, 'wght' 600"),
+    /** Bold with fully rounded ends: the app's money figures. */
+    Figure("'ROND' 100, 'wght' 700"),
 }
 
 /**
- * A number drawn as a picture in Recur's own typeface.
+ * A piece of text drawn as a picture in Recur's own typeface.
  *
  * A widget's text is drawn by the launcher, which can only use the phone's
- * built-in fonts. The rounded Google Sans Flex figures are part of how Recur
- * looks, so the few big numbers are drawn here and sent over as pictures.
- * Everything else stays ordinary text.
+ * built-in fonts. So that the widgets look like the app, their text is drawn
+ * here in Google Sans Flex and sent over as small pictures. Each picture is
+ * white, tinted by the widget, and read out as the text it shows.
  */
-internal class FigurePicture(val text: String, val bitmap: Bitmap, val width: Dp, val height: Dp)
+internal class TextPicture(val text: String, val bitmap: Bitmap, val width: Dp, val height: Dp)
 
-private fun figurePaint(context: Context, sizeSp: Float): Paint {
-    val metrics = context.resources.displayMetrics
-    // Text follows the phone's font-size setting, so the picture does too, up
-    // to a point: beyond this a large setting would push it out of the widget.
-    val fontScale = context.resources.configuration.fontScale.coerceAtMost(MaxFigureFontScale)
-    return Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+private const val MaxFontScale = 1.3f
+
+private fun textPaint(context: Context, sizeSp: Float, cut: Cut): TextPaint {
+    // Text follows the phone's font-size setting, so the pictures do too, up
+    // to a point: beyond this a large setting would push them out of the widget.
+    val fontScale = context.resources.configuration.fontScale.coerceAtMost(MaxFontScale)
+    return TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         typeface = context.resources.getFont(R.font.google_sans_flex)
-        // One font file holds every weight and roundness: bold, with fully
-        // rounded ends, is the cut the app uses for money.
-        fontVariationSettings = "'ROND' 100, 'wght' 700"
-        textSize = sizeSp * metrics.density * fontScale
+        fontVariationSettings = cut.settings
+        textSize = sizeSp * context.resources.displayMetrics.density * fontScale
         // Every digit the same width, so amounts don't shift as they change.
         fontFeatureSettings = "tnum"
-        // White, so the widget can tint it with whatever the theme's text colour is.
+        // White, so the widget can tint it with the theme's text colour.
         color = Color.WHITE
     }
 }
 
-private const val MaxFigureFontScale = 1.3f
-
-/** Draws [text] at [sizeSp]. */
-internal fun figurePicture(context: Context, text: String, sizeSp: Float): FigurePicture {
-    val paint = figurePaint(context, sizeSp)
-    val font = paint.fontMetrics
-    val width = ceil(paint.measureText(text)).toInt().coerceAtLeast(1)
-    val height = ceil(font.descent - font.ascent).toInt().coerceAtLeast(1)
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    Canvas(bitmap).drawText(text, 0f, -font.ascent, paint)
+/**
+ * Draws [text]. With [maxWidth] it wraps onto at most [maxLines] lines and
+ * ends with "…" if it still doesn't fit; without, it is one line as wide as
+ * it needs.
+ */
+internal fun textPicture(
+    context: Context,
+    text: String,
+    sizeSp: Float,
+    cut: Cut = Cut.Regular,
+    maxWidth: Dp? = null,
+    maxLines: Int = 1,
+    centered: Boolean = false,
+): TextPicture {
     val density = context.resources.displayMetrics.density
-    return FigurePicture(text, bitmap, (width / density).dp, (height / density).dp)
+    val paint = textPaint(context, sizeSp, cut)
+    val natural = ceil(Layout.getDesiredWidth(text, paint)).toInt()
+    val limit = maxWidth?.let { (it.value * density).toInt() } ?: natural
+    val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, minOf(natural, limit).coerceAtLeast(1))
+        .setMaxLines(maxLines)
+        .setEllipsize(TextUtils.TruncateAt.END)
+        .setAlignment(if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
+        .setIncludePad(false)
+        .build()
+    val bitmap = Bitmap.createBitmap(layout.width, layout.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+    layout.draw(Canvas(bitmap))
+    return TextPicture(text, bitmap, (layout.width / density).dp, (layout.height / density).dp)
 }
 
 /**
- * A headline amount that fits [maxWidth]: with cents if they fit at
- * [sizeSp], rounded to whole units if not, and made smaller only if even the
- * rounded amount is too wide.
+ * A headline amount sized for [maxWidth].
+ *
+ * Cents are kept as long as they fit at [smallestWithCents] or larger;
+ * otherwise the amount is rounded to whole units. Either way it then grows
+ * to use the width, up to [largest], so it suits whatever size the launcher
+ * gave the widget.
  */
-internal fun amountPicture(context: Context, money: MoneyFormatter, amount: Double, maxWidth: Dp, sizeSp: Float): FigurePicture {
+internal fun amountPicture(
+    context: Context,
+    money: MoneyFormatter,
+    amount: Double,
+    maxWidth: Dp,
+    largest: Float,
+    smallestWithCents: Float,
+): TextPicture {
     val available = maxWidth.value * context.resources.displayMetrics.density
-    val paint = figurePaint(context, sizeSp)
-    val text = money.fitted(amount) { paint.measureText(it) <= available }
-    val measured = paint.measureText(text)
-    val size = if (measured <= available) sizeSp else sizeSp * available / measured
-    return figurePicture(context, text, size)
+    // Width grows in step with size, so one measurement gives the size that exactly fills the width.
+    fun sizeThatFills(text: String): Float {
+        val reference = 40f
+        return reference * available / Layout.getDesiredWidth(text, textPaint(context, reference, Cut.Figure))
+    }
+    val text = money.fitted(amount) { sizeThatFills(it) >= smallestWithCents }
+    return textPicture(context, text, minOf(largest, sizeThatFills(text)), Cut.Figure)
 }
 
-/** Shows a [FigurePicture], tinted, and read out as the text it pictures. */
+/** Shows a [TextPicture], tinted with [color]. */
 @Composable
-internal fun Figure(picture: FigurePicture, color: ColorProvider, modifier: GlanceModifier = GlanceModifier) {
+internal fun Picture(picture: TextPicture, color: ColorProvider, modifier: GlanceModifier = GlanceModifier) {
     Image(
         provider = ImageProvider(picture.bitmap),
         contentDescription = picture.text,
         colorFilter = ColorFilter.tint(color),
         modifier = modifier.width(picture.width).height(picture.height),
     )
+}
+
+/** Text in Recur's typeface. See [TextPicture] for why it isn't ordinary text. */
+@Composable
+internal fun WidgetText(
+    text: String,
+    size: Float,
+    color: ColorProvider,
+    modifier: GlanceModifier = GlanceModifier,
+    cut: Cut = Cut.Regular,
+    maxWidth: Dp? = null,
+    maxLines: Int = 1,
+    centered: Boolean = false,
+) {
+    Picture(textPicture(LocalContext.current, text, size, cut, maxWidth, maxLines, centered), color, modifier)
+}
+
+/**
+ * A subscription's emoji. This one is ordinary text: emoji come from the
+ * phone's own emoji font, and tinting a picture would wash out their colours.
+ */
+@Composable
+internal fun Emoji(emoji: String, size: TextUnit, modifier: GlanceModifier = GlanceModifier) {
+    Text(text = emoji, modifier = modifier, maxLines = 1, style = TextStyle(fontSize = size))
 }
 
 internal fun openApp(context: Context): Action = actionStartActivity(MainActivity.openAppIntent(context))

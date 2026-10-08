@@ -29,7 +29,6 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.WidgetPayment
 import com.lorenzozemp.recur.domain.WidgetSummary
@@ -86,12 +85,12 @@ class PillWidget : GlanceAppWidget() {
         ) {
             val next = summary.nextPayment
             when {
-                !summary.hasSubscriptions -> AddPrompt(context, width, GlanceModifier.defaultWeight())
+                !summary.hasSubscriptions -> AddPrompt(context, width, textWidth, GlanceModifier.defaultWeight())
                 width == Width.Small -> {
                     Column(modifier = GlanceModifier.defaultWeight()) {
-                        Figure(amountPicture(context, data.money, summary.total, textWidth, sizeSp = 22f), colors.ink)
+                        Picture(amountPicture(context, data.money, summary.total, textWidth, largest = 22f, smallestWithCents = 17f), colors.ink)
                         // "Nothing else due" is too long for two cells.
-                        WidgetText(data.paymentCountLabel(context, summary, whenNone = R.string.widget_nothing_due), 12.sp, colors.dim)
+                        WidgetText(data.paymentCountLabel(context, summary, whenNone = R.string.widget_nothing_due), 12f, colors.dim, maxWidth = textWidth)
                     }
                 }
                 width == Width.Medium -> {
@@ -112,8 +111,8 @@ class PillWidget : GlanceAppWidget() {
     private fun Total(context: Context, data: WidgetSource, summary: WidgetSummary, width: Dp, modifier: GlanceModifier) {
         val colors = LocalWidgetColors.current
         Column(modifier = modifier) {
-            WidgetText(context.getString(R.string.widget_left_this_month), 12.sp, colors.dim, weight = FontWeight.Medium)
-            Figure(amountPicture(context, data.money, summary.total, width, sizeSp = 24f), colors.ink)
+            WidgetText(context.getString(R.string.widget_left_this_month), 12f, colors.dim, cut = Cut.Emphasis, maxWidth = width)
+            Picture(amountPicture(context, data.money, summary.total, width, largest = 24f, smallestWithCents = 18f), colors.ink)
         }
     }
 
@@ -125,8 +124,8 @@ class PillWidget : GlanceAppWidget() {
             modifier = GlanceModifier.clickable(openSubscription(context, payment.subscriptionId)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WidgetText(payment.emoji, 20.sp, colors.ink)
-            WidgetText(data.dayLabel(context, payment.date), 12.sp, colors.dim)
+            Emoji(payment.emoji, 20.sp)
+            WidgetText(data.dayLabel(context, payment.date), 12f, colors.dim)
         }
     }
 
@@ -137,32 +136,34 @@ class PillWidget : GlanceAppWidget() {
             modifier = GlanceModifier.clickable(openSubscription(context, payment.subscriptionId)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            WidgetText(payment.emoji, 20.sp, colors.ink)
+            Emoji(payment.emoji, 20.sp)
             Spacer(GlanceModifier.width(8.dp))
-            // A fixed width so a long name is cut short instead of pushing the add button out.
-            Column(modifier = GlanceModifier.width((maxWidth - 36.dp).coerceIn(48.dp, 120.dp))) {
-                WidgetText(payment.name, 13.sp, colors.ink, weight = FontWeight.Medium)
-                WidgetText(data.dayLabel(context, payment.date), 12.sp, colors.dim)
+            // A long name is cut short instead of pushing the add button out.
+            val nameWidth = (maxWidth - 36.dp).coerceIn(48.dp, 140.dp)
+            Column {
+                WidgetText(payment.name, 13f, colors.ink, cut = Cut.Emphasis, maxWidth = nameWidth)
+                WidgetText(data.dayLabel(context, payment.date), 12f, colors.dim, maxWidth = nameWidth)
             }
         }
     }
 
     /** Shown before anything has been added. The button beside it does the adding. */
     @Composable
-    private fun AddPrompt(context: Context, width: Width, modifier: GlanceModifier) {
+    private fun AddPrompt(context: Context, width: Width, textWidth: Dp, modifier: GlanceModifier) {
         val colors = LocalWidgetColors.current
         Column(modifier = modifier) {
             WidgetText(
                 context.getString(R.string.widget_add_a_subscription),
-                if (width == Width.Small) 13.sp else 14.sp,
+                if (width == Width.Small) 13f else 14f,
                 colors.ink,
-                weight = FontWeight.Medium,
+                cut = Cut.Emphasis,
+                maxWidth = textWidth,
                 maxLines = if (width == Width.Small) 2 else 1,
             )
             when (width) {
                 Width.Small -> Unit
-                Width.Medium -> WidgetText(context.getString(R.string.widget_nothing_to_track), 12.sp, colors.dim)
-                Width.Large -> WidgetText(context.getString(R.string.widget_start_tracking), 12.sp, colors.dim)
+                Width.Medium -> WidgetText(context.getString(R.string.widget_nothing_to_track), 12f, colors.dim, maxWidth = textWidth)
+                Width.Large -> WidgetText(context.getString(R.string.widget_start_tracking), 12f, colors.dim, maxWidth = textWidth)
             }
         }
     }
