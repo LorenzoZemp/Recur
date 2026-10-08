@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -140,7 +141,12 @@ internal class WidgetColors(light: ColorScheme, dark: ColorScheme) {
     val panel: ColorProvider = ColorProvider(light.surface, dark.surface)
     val ink: ColorProvider = ColorProvider(light.onSurface, dark.onSurface)
     val dim: ColorProvider = ColorProvider(light.onSurfaceVariant, dark.onSurfaceVariant)
-    val faint: ColorProvider = ColorProvider(light.onSurfaceVariant.copy(alpha = 0.45f), dark.onSurfaceVariant.copy(alpha = 0.45f))
+    // Mixed into the paper as a solid colour. A see-through colour loses its
+    // transparency when it tints a picture in dark theme, and the text comes out full strength.
+    val faint: ColorProvider = ColorProvider(
+        lerp(light.surfaceContainerLow, light.onSurfaceVariant, 0.45f),
+        lerp(dark.surfaceContainerLow, dark.onSurfaceVariant, 0.45f),
+    )
     val accent: ColorProvider = ColorProvider(light.primary, dark.primary)
     val onAccent: ColorProvider = ColorProvider(light.onPrimary, dark.onPrimary)
     val tonal: ColorProvider = ColorProvider(light.secondaryContainer, dark.secondaryContainer)
@@ -210,7 +216,7 @@ private fun textPaint(context: Context, sizeSp: Float, cut: Cut): TextPaint {
 /**
  * Draws [text]. With [maxWidth] it wraps onto at most [maxLines] lines and
  * ends with "…" if it still doesn't fit; without, it is one line as wide as
- * it needs.
+ * it needs. [shrinkToFit] makes a slightly-too-wide label smaller first.
  */
 internal fun textPicture(
     context: Context,
@@ -220,11 +226,18 @@ internal fun textPicture(
     maxWidth: Dp? = null,
     maxLines: Int = 1,
     centered: Boolean = false,
+    shrinkToFit: Boolean = false,
 ): TextPicture {
     val density = context.resources.displayMetrics.density
-    val paint = textPaint(context, sizeSp, cut)
-    val natural = ceil(Layout.getDesiredWidth(text, paint)).toInt()
+    var paint = textPaint(context, sizeSp, cut)
+    var natural = ceil(Layout.getDesiredWidth(text, paint)).toInt()
     val limit = maxWidth?.let { (it.value * density).toInt() } ?: natural
+    if (shrinkToFit && natural > limit) {
+        // A short label reads better a little smaller than cut off. Only so
+        // far, though: below about three quarters it gets too small to read.
+        paint = textPaint(context, sizeSp * (limit.toFloat() / natural).coerceAtLeast(0.75f), cut)
+        natural = ceil(Layout.getDesiredWidth(text, paint)).toInt()
+    }
     val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, minOf(natural, limit).coerceAtLeast(1))
         .setMaxLines(maxLines)
         .setEllipsize(TextUtils.TruncateAt.END)
@@ -284,8 +297,9 @@ internal fun WidgetText(
     maxWidth: Dp? = null,
     maxLines: Int = 1,
     centered: Boolean = false,
+    shrinkToFit: Boolean = false,
 ) {
-    Picture(textPicture(LocalContext.current, text, size, cut, maxWidth, maxLines, centered), color, modifier)
+    Picture(textPicture(LocalContext.current, text, size, cut, maxWidth, maxLines, centered, shrinkToFit), color, modifier)
 }
 
 /**

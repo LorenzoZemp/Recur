@@ -77,8 +77,8 @@ class PaymentsWidget : GlanceAppWidget() {
                 .clickable(openApp(context)),
         ) {
             if (showsList) {
-                // A little under half for the total leaves the list room for a name and a price.
-                val totalWidth = (inner * 0.42f).coerceIn(120.dp, 170.dp)
+                // The list gets the larger share: a row has to fit an emoji, a name and a price.
+                val totalWidth = (inner * 0.38f).coerceIn(100.dp, 170.dp)
                 Total(context, data, summary, totalWidth, largestAmount = 36f, modifier = GlanceModifier.width(totalWidth))
                 Spacer(GlanceModifier.width(ColumnGap))
                 Upcoming(context, data, summary.upcoming, width = inner - totalWidth - ColumnGap, GlanceModifier.defaultWeight())
@@ -100,7 +100,7 @@ class PaymentsWidget : GlanceAppWidget() {
     ) {
         val colors = LocalWidgetColors.current
         Column(modifier = modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-            WidgetText(context.getString(R.string.widget_left_this_month), 14f, colors.dim, cut = Cut.Emphasis, maxWidth = width)
+            WidgetText(context.getString(R.string.widget_left_this_month), 14f, colors.dim, cut = Cut.Emphasis, maxWidth = width, shrinkToFit = true)
             Spacer(GlanceModifier.height(GroupGap))
             if (summary.hasSubscriptions) {
                 // The launcher's cells vary from phone to phone, so the amount grows
@@ -111,7 +111,7 @@ class PaymentsWidget : GlanceAppWidget() {
                 )
                 Picture(amount, colors.ink)
                 Spacer(GlanceModifier.height(GroupGap))
-                WidgetText(data.paymentCountLabel(context, summary), 12f, colors.dim, maxWidth = width)
+                WidgetText(data.paymentCountLabel(context, summary), 12f, colors.dim, maxWidth = width, shrinkToFit = true)
             } else {
                 WidgetText(context.getString(R.string.widget_add_in_recur), 18f, colors.ink, cut = Cut.Figure, maxWidth = width, maxLines = 3)
             }

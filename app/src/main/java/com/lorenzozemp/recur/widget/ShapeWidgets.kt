@@ -115,12 +115,12 @@ class ArchWidget : ShapeWidget() {
             modifier = GlanceModifier.width(textWidth).padding(top = side * 0.12f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WidgetText(context.getString(R.string.widget_left_this_month), 12f, colors.dim, cut = Cut.Emphasis, maxWidth = textWidth)
+            WidgetText(context.getString(R.string.widget_left_this_month), 12f, colors.dim, cut = Cut.Emphasis, maxWidth = textWidth, shrinkToFit = true)
             Spacer(GlanceModifier.height(4.dp))
             if (summary.hasSubscriptions) {
                 Picture(amountPicture(context, data.money, summary.total, textWidth, largest = 44f, smallestWithCents = 30f), colors.ink)
                 Spacer(GlanceModifier.height(4.dp))
-                WidgetText(data.paymentCountLabel(context, summary), 12f, colors.dim, maxWidth = textWidth)
+                WidgetText(data.paymentCountLabel(context, summary), 12f, colors.dim, maxWidth = textWidth, shrinkToFit = true)
             } else {
                 AddInRecur(context, textWidth)
             }

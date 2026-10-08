@@ -90,7 +90,7 @@ class PillWidget : GlanceAppWidget() {
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         Picture(amountPicture(context, data.money, summary.total, textWidth, largest = 22f, smallestWithCents = 17f), colors.ink)
                         // "Nothing else due" is too long for two cells.
-                        WidgetText(data.paymentCountLabel(context, summary, whenNone = R.string.widget_nothing_due), 12f, colors.dim, maxWidth = textWidth)
+                        WidgetText(data.paymentCountLabel(context, summary, whenNone = R.string.widget_nothing_due), 12f, colors.dim, maxWidth = textWidth, shrinkToFit = true)
                     }
                 }
                 width == Width.Medium -> {
@@ -111,7 +111,7 @@ class PillWidget : GlanceAppWidget() {
     private fun Total(context: Context, data: WidgetSource, summary: WidgetSummary, width: Dp, modifier: GlanceModifier) {
         val colors = LocalWidgetColors.current
         Column(modifier = modifier) {
-            WidgetText(context.getString(R.string.widget_left_this_month), 12f, colors.dim, cut = Cut.Emphasis, maxWidth = width)
+            WidgetText(context.getString(R.string.widget_left_this_month), 12f, colors.dim, cut = Cut.Emphasis, maxWidth = width, shrinkToFit = true)
             Picture(amountPicture(context, data.money, summary.total, width, largest = 24f, smallestWithCents = 18f), colors.ink)
         }
     }
