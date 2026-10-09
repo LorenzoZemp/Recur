@@ -18,7 +18,6 @@ object RecurDimens {
     val rowSettings = 56.dp
     val rowSubscription = 72.dp
     val rowContribution = 88.dp
-    val fab = 56.dp
     val toolbar = 64.dp
     val toolbarItem = 40.dp
     val calendarCell = 48.dp

@@ -3,9 +3,8 @@ package com.lorenzozemp.recur.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
@@ -15,10 +14,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -47,10 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lorenzozemp.recur.R
+import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.ui.calendar.CalendarActions
 import com.lorenzozemp.recur.ui.calendar.CalendarScreen
 import com.lorenzozemp.recur.ui.detail.DetailSheetContent
@@ -66,14 +67,7 @@ import com.lorenzozemp.recur.ui.editor.EditorActions
 import com.lorenzozemp.recur.ui.editor.EditorSheetContent
 import com.lorenzozemp.recur.ui.editor.EmojiPickerContent
 import com.lorenzozemp.recur.ui.home.HomeScreen
-import com.lorenzozemp.recur.ui.paper.AddFab
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import com.lorenzozemp.recur.ui.paper.NavigationToolbar
-import com.lorenzozemp.recur.ui.paper.RecurNavigationRail
 import com.lorenzozemp.recur.ui.paper.PaperScreen
 import com.lorenzozemp.recur.ui.paper.RecurTab
 import com.lorenzozemp.recur.ui.settings.PrivacyScreen
@@ -116,81 +110,83 @@ fun RecurApp(viewModel: RecurViewModel) {
 
     PaperScreen(showTexture = !state.preferences.useWallpaperColors) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Tablets, unfolded phones and landscape get a rail down the side
-            // and a column of content no wider than is comfortable to read.
-            val isWide = maxWidth >= 600.dp
-            val snackbar: @Composable (Modifier) -> Unit = { modifier ->
-                SnackbarHost(hostState = snackbars, modifier = modifier.padding(horizontal = RecurDimens.space3)) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        shape = RoundedCornerShape(12.dp),
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                        actionColor = MaterialTheme.colorScheme.inversePrimary,
-                    )
-                }
-            }
+            // Phones keep the pill centred. Tablets, unfolded phones and landscape
+            // move it into a bottom corner, and stand it on end when on their side.
+            val layout = NavigationLayout.forWindow(maxWidth, maxHeight)
+            val side = state.preferences.toolbarSide
+            val upright = layout == NavigationLayout.VerticalCorner
+            val onLeft = side == ToolbarSide.Left
 
-            if (isWide) {
-                Row(Modifier.fillMaxSize()) {
-                    RecurNavigationRail(tab, selectTab, Modifier.semantics { contentDescription = navigationLabel })
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight().statusBarsPadding().windowInsetsPadding(
-                            WindowInsets.displayCutout.only(WindowInsetsSides.End)
-                        ),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        Box(Modifier.widthIn(max = RecurDimens.contentMaxWidth).fillMaxHeight()) {
-                            TabContent(
-                                tab = tab,
-                                state = state,
-                                viewModel = viewModel,
-                                // Room for the add button in the corner.
-                                listPadding = PaddingValues(bottom = navigationBarHeight + RecurDimens.fab + RecurDimens.space8),
-                                showPrivacy = showPrivacy,
-                                onShowPrivacy = { showPrivacy = it },
-                            )
-                            snackbar(Modifier.align(Alignment.BottomCenter).padding(bottom = navigationBarHeight + RecurDimens.space5))
-                        }
-                    }
-                }
-                AnimatedVisibility(
-                    visible = tab.showsAdd,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
-                        .padding(RecurDimens.space7),
-                    enter = scaleIn() + fadeIn(),
-                    exit = scaleOut() + fadeOut(),
-                ) {
-                    AddFab(onAdd = viewModel::presentAdd)
-                }
-            } else {
-                val toolbarBottom = navigationBarHeight + RecurDimens.space5
-                Box(Modifier.fillMaxSize().statusBarsPadding()) {
+            // Cutouts and a three-button navigation bar can sit down either side in landscape.
+            val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+            val density = LocalDensity.current
+            val direction = LocalLayoutDirection.current
+            val availableWidth = maxWidth - with(density) {
+                (sideInsets.getLeft(this, direction) + sideInsets.getRight(this, direction)).toDp()
+            }
+            val lane = if (upright) toolbarLaneInset(availableWidth) else 0.dp
+
+            val toolbarBottom = navigationBarHeight + if (layout.isWide) ToolbarCornerMargin else RecurDimens.space5
+            // The upright pill stands beside the content. Lying down, lists scroll
+            // under it, so their last row needs room to clear it.
+            val bottomClearance = if (upright) navigationBarHeight else toolbarBottom + RecurDimens.toolbar
+
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .windowInsetsPadding(sideInsets)
+                    .absolutePadding(left = if (onLeft) lane else 0.dp, right = if (onLeft) 0.dp else lane),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                // A column of content no wider than is comfortable to read.
+                Box(Modifier.widthIn(max = RecurDimens.contentMaxWidth).fillMaxHeight()) {
                     TabContent(
                         tab = tab,
                         state = state,
                         viewModel = viewModel,
-                        // Lists scroll under the toolbar, so their last row needs room to clear it.
-                        listPadding = PaddingValues(bottom = toolbarBottom + RecurDimens.toolbar + RecurDimens.space8),
+                        listPadding = PaddingValues(bottom = bottomClearance + RecurDimens.space8),
                         showPrivacy = showPrivacy,
                         onShowPrivacy = { showPrivacy = it },
                     )
+                    SnackbarHost(
+                        hostState = snackbars,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = RecurDimens.space3)
+                            .padding(bottom = bottomClearance + if (upright) RecurDimens.space5 else RecurDimens.space3),
+                    ) { data ->
+                        Snackbar(
+                            snackbarData = data,
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = MaterialTheme.colorScheme.inverseSurface,
+                            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                            actionColor = MaterialTheme.colorScheme.inversePrimary,
+                        )
+                    }
                 }
-                snackbar(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = toolbarBottom + RecurDimens.toolbar + RecurDimens.space3)
-                )
-                NavigationToolbar(
-                    selected = tab,
-                    onSelect = selectTab,
-                    onAdd = viewModel::presentAdd,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = toolbarBottom)
-                        .semantics { contentDescription = navigationLabel },
-                )
             }
+
+            NavigationToolbar(
+                selected = tab,
+                onSelect = selectTab,
+                onAdd = viewModel::presentAdd,
+                layout = layout,
+                side = side,
+                modifier = Modifier
+                    .align(
+                        when {
+                            !layout.isWide -> Alignment.BottomCenter
+                            // Left and right are sides of the screen, whatever the language.
+                            onLeft -> AbsoluteAlignment.BottomLeft
+                            else -> AbsoluteAlignment.BottomRight
+                        }
+                    )
+                    .windowInsetsPadding(sideInsets)
+                    .padding(horizontal = if (layout.isWide) ToolbarCornerMargin else 0.dp)
+                    .padding(bottom = toolbarBottom)
+                    .semantics { contentDescription = navigationLabel },
+            )
         }
     }
 

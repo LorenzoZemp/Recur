@@ -36,12 +36,12 @@ enum class NavigationLayout {
  * The column is centred and at most [RecurDimens.contentMaxWidth] wide. When
  * the margin beside it is wide enough for the toolbar, nothing moves and this
  * is zero. Otherwise it is the width of the lane the toolbar needs, so rows
- * never end up underneath it. [edgeInset] is any cutout or system bar on the
- * toolbar's side of the screen.
+ * never end up underneath it. [availableWidth] is the window's width inside
+ * any cutout or system bars.
  */
-fun toolbarLaneInset(windowWidth: Dp, edgeInset: Dp): Dp {
-    val lane = edgeInset + ToolbarCornerMargin + RecurDimens.toolbar + RecurDimens.space5
-    val margin = (windowWidth - RecurDimens.contentMaxWidth) / 2
+fun toolbarLaneInset(availableWidth: Dp): Dp {
+    val lane = ToolbarCornerMargin + RecurDimens.toolbar + RecurDimens.space3
+    val margin = (availableWidth - RecurDimens.contentMaxWidth) / 2
     return if (margin >= lane) 0.dp else lane
 }
 

@@ -5,6 +5,9 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,9 +21,9 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,14 +38,12 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.VerticalFloatingToolbar
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.ripple
 import androidx.compose.material3.toPath
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,11 +72,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import com.lorenzozemp.recur.R
+import com.lorenzozemp.recur.data.ToolbarSide
+import com.lorenzozemp.recur.ui.NavigationLayout
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -97,66 +102,144 @@ enum class RecurTab(
 
 /**
  * The floating pill that moves between the four destinations, with the add
- * button docked beside it. It never hides on scroll because it is the only
- * way between screens.
+ * button docked to it. It never hides on scroll because it is the only way
+ * between screens.
+ *
+ * On phones it lies centred along the bottom. On wide screens [layout] moves
+ * it into the bottom corner on [side]: still lying down with its label when
+ * the window is upright, stood on end with icons only when it is on its side.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NavigationToolbar(
     selected: RecurTab,
     onSelect: (RecurTab) -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
+    layout: NavigationLayout = NavigationLayout.Centered,
+    side: ToolbarSide = ToolbarSide.Right,
 ) {
     val haptics = LocalHapticFeedback.current
-    val colors = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        // Narrow phones cannot fit a label beside four icons and the add button.
-        val showLabel = maxWidth >= LabelMinWidth
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HorizontalFloatingToolbar(
-                expanded = true,
-                colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                    toolbarContainerColor = colors.surfaceContainerLow,
-                    toolbarContentColor = colors.onSurfaceVariant,
-                ),
-                contentPadding = PaddingValues(horizontal = RecurDimens.space3),
-                expandedShadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
-            ) {
-                for (tab in RecurTab.entries) {
-                    ToolbarDestination(
-                        tab = tab,
-                        isSelected = tab == selected,
-                        showLabel = showLabel,
-                        onClick = {
-                            if (tab != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onSelect(tab)
-                        },
-                    )
-                }
-            }
-            // The pill slides back to the centre as the add button leaves.
-            AnimatedVisibility(
-                visible = selected.showsAdd,
-                enter = expandHorizontally(motion.fastSpatialSpec(), clip = false) +
-                    scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
-                exit = shrinkHorizontally(motion.fastSpatialSpec(), clip = false) +
-                    scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
-            ) {
-                AddFab(onAdd, Modifier.padding(start = RecurDimens.space3).size(RecurDimens.toolbar))
-            }
+    val select: (RecurTab) -> Unit = { tab ->
+        if (tab != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onSelect(tab)
+    }
+    when (layout) {
+        NavigationLayout.Centered -> BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+            // Narrow phones cannot fit a label beside four icons and the add button.
+            HorizontalToolbar(selected, select, onAdd, showLabel = maxWidth >= LabelMinWidth, addFirst = false)
         }
+        NavigationLayout.HorizontalCorner -> {
+            // The add button takes the corner. Left is a side of the screen, so in a
+            // right-to-left language the corner on the left is the end of the row.
+            val leftIsStart = LocalLayoutDirection.current == LayoutDirection.Ltr
+            val addFirst = (side == ToolbarSide.Left) == leftIsStart
+            HorizontalToolbar(selected, select, onAdd, showLabel = true, addFirst = addFirst, modifier = modifier)
+        }
+        NavigationLayout.VerticalCorner -> VerticalToolbar(selected, select, onAdd, side, modifier)
     }
 }
 
 // Below this width the selected destination stays icon-only.
 private val LabelMinWidth = 400.dp
 
-/** One destination in the toolbar. The selected one grows a tonal pill with its name. */
+/** The pill lying down, with the add button at one end. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ToolbarDestination(tab: RecurTab, isSelected: Boolean, showLabel: Boolean, onClick: () -> Unit) {
+private fun HorizontalToolbar(
+    selected: RecurTab,
+    onSelect: (RecurTab) -> Unit,
+    onAdd: () -> Unit,
+    showLabel: Boolean,
+    addFirst: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val motion = MaterialTheme.motionScheme
+    // The pill slides into the space the add button leaves on Settings.
+    val addButton: @Composable (Modifier) -> Unit = { padding ->
+        AnimatedVisibility(
+            visible = selected.showsAdd,
+            enter = expandHorizontally(motion.fastSpatialSpec(), clip = false) +
+                scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+            exit = shrinkHorizontally(motion.fastSpatialSpec(), clip = false) +
+                scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+        ) {
+            AddFab(onAdd, padding.size(RecurDimens.toolbar))
+        }
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (addFirst) addButton(Modifier.padding(end = RecurDimens.space3))
+        HorizontalFloatingToolbar(
+            expanded = true,
+            colors = toolbarColors(),
+            contentPadding = PaddingValues(horizontal = RecurDimens.space3),
+            expandedShadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
+        ) {
+            for (tab in RecurTab.entries) {
+                ToolbarDestination(tab, tab == selected, showLabel, TooltipAnchorPosition.Above) { onSelect(tab) }
+            }
+        }
+        if (!addFirst) addButton(Modifier.padding(start = RecurDimens.space3))
+    }
+}
+
+/** The pill stood on end with the add button under it, for wide windows on their side. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun VerticalToolbar(
+    selected: RecurTab,
+    onSelect: (RecurTab) -> Unit,
+    onAdd: () -> Unit,
+    side: ToolbarSide,
+    modifier: Modifier = Modifier,
+) {
+    val motion = MaterialTheme.motionScheme
+    // Names appear on the side facing the content, where there is room for them.
+    val tooltipSide = if (side == ToolbarSide.Left) TooltipAnchorPosition.Right else TooltipAnchorPosition.Left
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        VerticalFloatingToolbar(
+            expanded = true,
+            colors = toolbarColors(),
+            contentPadding = PaddingValues(vertical = RecurDimens.space3),
+            expandedShadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
+        ) {
+            for (tab in RecurTab.entries) {
+                ToolbarDestination(tab, tab == selected, showLabel = false, tooltipSide, upright = true) { onSelect(tab) }
+            }
+        }
+        // The pill settles into the corner as the add button leaves on Settings.
+        AnimatedVisibility(
+            visible = selected.showsAdd,
+            enter = expandVertically(motion.fastSpatialSpec(), clip = false) +
+                scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+            exit = shrinkVertically(motion.fastSpatialSpec(), clip = false) +
+                scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+        ) {
+            AddFab(onAdd, Modifier.padding(top = RecurDimens.space3).size(RecurDimens.toolbar))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun toolbarColors() = FloatingToolbarDefaults.standardFloatingToolbarColors(
+    toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+/**
+ * One destination in the toolbar. The selected one grows a tonal pill: wider
+ * with its name when the toolbar lies down, taller when it is [upright].
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ToolbarDestination(
+    tab: RecurTab,
+    isSelected: Boolean,
+    showLabel: Boolean,
+    tooltipPosition: TooltipAnchorPosition,
+    upright: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val label = stringResource(tab.labelRes)
@@ -166,17 +249,25 @@ private fun ToolbarDestination(tab: RecurTab, isSelected: Boolean, showLabel: Bo
         animationSpec = motion.fastEffectsSpec(),
         label = "destination pill",
     )
+    val uprightHeight by animateDpAsState(
+        targetValue = if (isSelected) UprightSelectedHeight else RecurDimens.toolbarItem,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "destination height",
+    )
     // A long press shows the name, for the destinations whose label is hidden.
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(tooltipPosition),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
-        // The touch target is taller than the pill, so the ripple is drawn by
+        // The touch target is bigger than the pill, so the ripple is drawn by
         // the pill instead. Drawn here it would show as a square.
         Box(
             modifier = Modifier
-                .height(RecurDimens.tapMin)
+                .then(
+                    if (upright) Modifier.size(RecurDimens.tapMin, max(RecurDimens.tapMin, uprightHeight))
+                    else Modifier.height(RecurDimens.tapMin)
+                )
                 .selectable(
                     selected = isSelected,
                     interactionSource = interactions,
@@ -189,12 +280,14 @@ private fun ToolbarDestination(tab: RecurTab, isSelected: Boolean, showLabel: Bo
         ) {
             Row(
                 modifier = Modifier
-                    .height(RecurDimens.toolbarItem)
-                    .widthIn(min = RecurDimens.tapMin)
+                    .then(
+                        if (upright) Modifier.size(RecurDimens.toolbarItem, uprightHeight)
+                        else Modifier.height(RecurDimens.toolbarItem).widthIn(min = RecurDimens.tapMin)
+                    )
                     .clip(CircleShape)
                     .background(pill)
                     .indication(interactions, ripple())
-                    .padding(horizontal = RecurDimens.space4),
+                    .then(if (upright) Modifier else Modifier.padding(horizontal = RecurDimens.space4)),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -224,43 +317,12 @@ private fun ToolbarDestination(tab: RecurTab, isSelected: Boolean, showLabel: Bo
     }
 }
 
-/**
- * The same four destinations down the side, for tablets, unfolded phones and
- * landscape. The add button moves to the bottom corner on these layouts.
- */
-@Composable
-fun RecurNavigationRail(selected: RecurTab, onSelect: (RecurTab) -> Unit, modifier: Modifier = Modifier) {
-    val haptics = LocalHapticFeedback.current
-    val colors = MaterialTheme.colorScheme
-    NavigationRail(modifier = modifier, containerColor = colors.surfaceContainer) {
-        // Centred vertically, where a thumb holding the edge of a tablet rests.
-        Spacer(Modifier.weight(1f))
-        for (tab in RecurTab.entries) {
-            val isSelected = tab == selected
-            NavigationRailItem(
-                selected = isSelected,
-                onClick = {
-                    if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    onSelect(tab)
-                },
-                icon = { Icon(painterResource(if (isSelected) tab.selectedIcon else tab.icon), contentDescription = null) },
-                label = { Text(stringResource(tab.labelRes)) },
-                colors = NavigationRailItemDefaults.colors(
-                    indicatorColor = colors.secondaryContainer,
-                    selectedIconColor = colors.onSecondaryContainer,
-                    selectedTextColor = colors.onSurface,
-                    unselectedIconColor = colors.onSurfaceVariant,
-                    unselectedTextColor = colors.onSurfaceVariant,
-                ),
-            )
-        }
-        Spacer(Modifier.weight(1f))
-    }
-}
+// The selected destination's pill when the toolbar is upright; the others are a circle.
+private val UprightSelectedHeight = 56.dp
 
 /**
- * The add button. It sits beside the toolbar on phones and in the bottom
- * corner on wide layouts, and swells into a six-sided cookie while pressed.
+ * The add button, docked to the toolbar. It swells into a six-sided cookie
+ * while pressed.
  */
 @Composable
 fun AddFab(onAdd: () -> Unit, modifier: Modifier = Modifier) {

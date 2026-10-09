@@ -30,16 +30,14 @@ class NavigationLayoutTest {
     }
 
     @Test fun contentStaysCentredWhenTheToolbarFitsInTheMargin() {
-        // 880 wide leaves 120 beside a 640 column; the toolbar's lane is 24 + 64 + 16 = 104.
-        assertEquals(0.dp, toolbarLaneInset(windowWidth = 880.dp, edgeInset = 0.dp))
-        assertEquals(0.dp, toolbarLaneInset(windowWidth = 848.dp, edgeInset = 0.dp))
+        // 880 wide leaves 120 beside a 640 column; the toolbar's lane is 24 + 64 + 8 = 96.
+        assertEquals(0.dp, toolbarLaneInset(880.dp))
+        assertEquals(0.dp, toolbarLaneInset(832.dp))
     }
 
     @Test fun contentStepsAsideWhenTheMarginIsTooNarrow() {
-        assertEquals(104.dp, toolbarLaneInset(windowWidth = 846.dp, edgeInset = 0.dp))
-        assertEquals(104.dp, toolbarLaneInset(windowWidth = 700.dp, edgeInset = 0.dp))
-        // A cutout on the toolbar's side pushes the toolbar in, so the lane grows with it.
-        assertEquals(152.dp, toolbarLaneInset(windowWidth = 880.dp, edgeInset = 48.dp))
+        assertEquals(96.dp, toolbarLaneInset(830.dp))
+        assertEquals(96.dp, toolbarLaneInset(700.dp))
     }
 
     @Test fun toolbarSideIsStoredByKeyAndDefaultsToRight() {
