@@ -7,6 +7,7 @@ import com.lorenzozemp.recur.data.AppAppearance
 import com.lorenzozemp.recur.data.AppEnvironment
 import com.lorenzozemp.recur.data.EnvironmentSource
 import com.lorenzozemp.recur.data.PreferencesStore
+import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.data.SubscriptionRepository
 import com.lorenzozemp.recur.data.UserPreferences
 import com.lorenzozemp.recur.domain.BillingAnalytics
@@ -355,6 +356,10 @@ class RecurViewModel(
 
     fun setUseWallpaperColors(enabled: Boolean) {
         viewModelScope.launch { preferences.setUseWallpaperColors(enabled) }
+    }
+
+    fun setToolbarSide(side: ToolbarSide) {
+        viewModelScope.launch { preferences.setToolbarSide(side) }
     }
 
     /**

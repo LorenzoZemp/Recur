@@ -22,6 +22,16 @@ enum class AppAppearance(val storageKey: String) {
     }
 }
 
+/** Which bottom corner the toolbar sits in on unfolded phones and tablets. */
+enum class ToolbarSide(val storageKey: String) {
+    Left("left"),
+    Right("right");
+
+    companion object {
+        fun fromStorageKey(key: String?): ToolbarSide = entries.firstOrNull { it.storageKey == key } ?: Right
+    }
+}
+
 /** The app-wide settings, as one value so screens always see a consistent set. */
 data class UserPreferences(
     val appearance: AppAppearance = AppAppearance.System,
@@ -30,6 +40,8 @@ data class UserPreferences(
     val remindersEnabled: Boolean = false,
     /** When true the palette follows the wallpaper and the paper texture is hidden. */
     val useWallpaperColors: Boolean = false,
+    /** Only used on wide screens; phones keep the toolbar centred. */
+    val toolbarSide: ToolbarSide = ToolbarSide.Right,
 )
 
 interface PreferencesStore {
@@ -38,6 +50,7 @@ interface PreferencesStore {
     suspend fun setSortOrder(sortOrder: SubscriptionSortOrder)
     suspend fun setRemindersEnabled(enabled: Boolean)
     suspend fun setUseWallpaperColors(enabled: Boolean)
+    suspend fun setToolbarSide(side: ToolbarSide)
 }
 
 private val Context.recurDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -51,6 +64,7 @@ class DataStorePreferencesStore(private val dataStore: DataStore<Preferences>) :
             sortOrder = SubscriptionSortOrder.fromStorageKey(stored[Keys.sortOrder]),
             remindersEnabled = stored[Keys.remindersEnabled] ?: false,
             useWallpaperColors = stored[Keys.useWallpaperColors] ?: false,
+            toolbarSide = ToolbarSide.fromStorageKey(stored[Keys.toolbarSide]),
         )
     }
 
@@ -70,11 +84,16 @@ class DataStorePreferencesStore(private val dataStore: DataStore<Preferences>) :
         dataStore.edit { it[Keys.useWallpaperColors] = enabled }
     }
 
+    override suspend fun setToolbarSide(side: ToolbarSide) {
+        dataStore.edit { it[Keys.toolbarSide] = side.storageKey }
+    }
+
     // These names are the stored format; renaming one would reset that setting.
     private object Keys {
         val appearance = stringPreferencesKey("appearance")
         val sortOrder = stringPreferencesKey("subscriptionSortOrder")
         val remindersEnabled = booleanPreferencesKey("renewalRemindersEnabled")
         val useWallpaperColors = booleanPreferencesKey("useWallpaperColors")
+        val toolbarSide = stringPreferencesKey("toolbarSide")
     }
 }

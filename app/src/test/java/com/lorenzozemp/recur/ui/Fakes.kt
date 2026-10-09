@@ -4,6 +4,7 @@ import com.lorenzozemp.recur.data.AppAppearance
 import com.lorenzozemp.recur.data.AppEnvironment
 import com.lorenzozemp.recur.data.EnvironmentSource
 import com.lorenzozemp.recur.data.PreferencesStore
+import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.data.SubscriptionRepository
 import com.lorenzozemp.recur.data.UserPreferences
 import com.lorenzozemp.recur.domain.Subscription
@@ -48,6 +49,7 @@ class FakePreferences(initial: UserPreferences = UserPreferences()) : Preference
     override suspend fun setSortOrder(sortOrder: SubscriptionSortOrder) = preferences.update { it.copy(sortOrder = sortOrder) }
     override suspend fun setRemindersEnabled(enabled: Boolean) = preferences.update { it.copy(remindersEnabled = enabled) }
     override suspend fun setUseWallpaperColors(enabled: Boolean) = preferences.update { it.copy(useWallpaperColors = enabled) }
+    override suspend fun setToolbarSide(side: ToolbarSide) = preferences.update { it.copy(toolbarSide = side) }
 }
 
 class FakeEnvironment(today: LocalDate, locale: Locale = Locale.forLanguageTag("en-AU")) : EnvironmentSource {
