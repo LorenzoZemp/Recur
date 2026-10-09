@@ -55,6 +55,22 @@ adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver --ez clear tr
 adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver
 ```
 
+### Foldables and tablets
+
+On an unfolded phone or a tablet the toolbar moves into a bottom corner, and **Toolbar side** in Settings picks which one. The journeys for this (`foldable-*.journey.xml`, `toolbar-side`, `fold-and-unfold`) start on an unfolded foldable. The resizable emulator can stand in for one:
+
+```bash
+# Unfolded size, then fold and unfold
+adb emu resize-display 1
+adb emu fold
+adb emu unfold
+
+# Portrait (1) or landscape (0) on the unfolded screen
+adb shell settings put system user_rotation 1
+```
+
+`phone-landscape.journey.xml` runs on an ordinary phone, where the setting is hidden.
+
 ### Widgets
 
 The home-screen widgets have journeys too (`journeys/widget-*.journey.xml`). Each one starts with a widget already on the home screen. With a debug build installed and Recur open, ask the launcher to add one, then tap "Add to home screen" in the prompt it shows:

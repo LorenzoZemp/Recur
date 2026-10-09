@@ -1,0 +1,22 @@
+<journey name="Toolbar side moves the toolbar between corners">
+   <description>
+      Start state: the six sample subscriptions, on a foldable that is unfolded and held in landscape,
+      with Toolbar side set to Right and the Home tab open.
+      The Toolbar side setting chooses which bottom corner the toolbar and add button use,
+      in both orientations.
+   </description>
+   <actions>
+     <action>Tap the Settings icon at the bottom of the toolbar</action>
+     <action>Verify that a "Toolbar side" row is shown with the choices "Left" and "Right", and that "Right" is the selected one</action>
+     <action>Tap "Left"</action>
+     <action>Verify that "Left" is now the selected choice and the toolbar has moved to the bottom left corner</action>
+     <action>Tap the Home icon at the top of the toolbar</action>
+     <action>Verify that the toolbar is a vertical pill in the bottom left corner with the add button below it, and that no subscription row is covered by it</action>
+     <action>Rotate the device to portrait</action>
+     <action>Verify that the toolbar is a horizontal pill on the left side of the bottom of the screen, with the add button at its left end in the bottom left corner</action>
+     <action>Rotate the device back to landscape</action>
+     <action>Tap the Settings icon at the bottom of the toolbar</action>
+     <action>Tap "Right"</action>
+     <action>Verify that "Right" is the selected choice and the toolbar is back in the bottom right corner</action>
+   </actions>
+</journey>

@@ -1,0 +1,24 @@
+<journey name="Unfolded in landscape, the toolbar stands in the corner">
+   <description>
+      Start state: the six sample subscriptions, on a foldable that is unfolded and held in landscape,
+      with Toolbar side set to Right and the Home tab open.
+      A wide window on its side gets the toolbar stood on end in the bottom corner, icons only,
+      with the add button under it.
+   </description>
+   <actions>
+     <action>Verify that the toolbar is a vertical pill in the bottom right corner showing four icons with no text labels, and that the add button sits directly below it</action>
+     <action>Verify that no subscription row or price is covered by the toolbar or the add button</action>
+     <action>Tap the Spending icon, the second from the top of the toolbar</action>
+     <action>Verify that the Spending screen is shown and the toolbar is still a vertical pill in the bottom right corner</action>
+     <action>Tap the Calendar icon, the third from the top of the toolbar</action>
+     <action>Verify that the Calendar screen is shown</action>
+     <action>Tap the Settings icon at the bottom of the toolbar</action>
+     <action>Verify that the Settings screen is shown, the add button is gone, and the toolbar sits in the bottom right corner where the add button was</action>
+     <action>Tap the Home icon at the top of the toolbar</action>
+     <action>Verify that the Subscriptions list is shown and the add button is back below the toolbar</action>
+     <action>Tap the add button</action>
+     <action>Verify that the "Add subscription" editor opens</action>
+     <action>Tap the close button at the top of the editor</action>
+     <action>Verify that the Subscriptions list is shown again</action>
+   </actions>
+</journey>

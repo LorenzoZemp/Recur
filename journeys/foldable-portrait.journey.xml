@@ -1,0 +1,18 @@
+<journey name="Unfolded in portrait, the toolbar lies in the corner">
+   <description>
+      Start state: the six sample subscriptions, on a foldable that is unfolded and held in portrait,
+      with Toolbar side set to Right and the Home tab open.
+      A wide upright window keeps the labelled pill but moves it into the bottom corner,
+      with the add button in the corner itself.
+   </description>
+   <actions>
+     <action>Verify that the toolbar is a horizontal pill along the bottom, pushed to the right side of the screen, with the label "Home" beside the selected icon</action>
+     <action>Verify that the add button is at the right end of the toolbar, in the bottom right corner</action>
+     <action>Tap the Spending icon in the toolbar</action>
+     <action>Verify that the Spending screen is shown, the toolbar shows the label "Spending", and the label "Home" is gone</action>
+     <action>Tap the Settings icon in the toolbar</action>
+     <action>Verify that the Settings screen is shown, the add button is gone, and the toolbar is still on the right side of the screen</action>
+     <action>Tap the Home icon in the toolbar</action>
+     <action>Verify that the Subscriptions list is shown and the add button is back in the bottom right corner</action>
+   </actions>
+</journey>

@@ -1,0 +1,24 @@
+<journey name="Folding and unfolding keeps your place">
+   <description>
+      Start state: the six sample subscriptions, on a foldable that is unfolded and held in landscape,
+      with Toolbar side set to Right and the Home tab open.
+      Folding shows the ordinary phone toolbar on the cover screen. The open tab and
+      anything typed in the editor survive folding and unfolding.
+   </description>
+   <actions>
+     <action>Tap the Calendar icon, the third from the top of the toolbar</action>
+     <action>Fold the device</action>
+     <action>Verify that the Calendar screen is shown on the cover screen, with a horizontal toolbar centred along the bottom showing the label "Calendar" and the add button at its right end</action>
+     <action>Unfold the device</action>
+     <action>Verify that the Calendar screen is still shown and the toolbar is a vertical pill in the bottom right corner with no text labels</action>
+     <action>Tap the add button</action>
+     <action>Tap the Name field and type "Fold test"</action>
+     <action>Fold the device</action>
+     <action>Verify that the "Add subscription" editor is still open and the Name field still reads "Fold test"</action>
+     <action>Unfold the device</action>
+     <action>Verify that the "Add subscription" editor is still open and the Name field still reads "Fold test"</action>
+     <action>Tap the close button at the top of the editor</action>
+     <action>Tap "Discard" in the dialog that asks about unsaved changes</action>
+     <action>Verify that the Calendar screen is shown</action>
+   </actions>
+</journey>

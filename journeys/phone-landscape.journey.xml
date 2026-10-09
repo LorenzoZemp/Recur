@@ -1,0 +1,19 @@
+<journey name="An ordinary phone has no Toolbar side setting">
+   <description>
+      Start state: the six sample subscriptions, on an ordinary phone that does not fold, held in portrait,
+      with the Home tab open.
+      Phones that never unfold do not offer Toolbar side. Turned on its side, the phone still gets
+      the vertical toolbar, always on the right.
+   </description>
+   <actions>
+     <action>Verify that the toolbar is a horizontal pill centred along the bottom with the label "Home", and the add button at its right end</action>
+     <action>Tap the Settings tab in the bottom toolbar</action>
+     <action>Verify that the Preferences group shows "Sort by", "Appearance", "Wallpaper colours" and "Renewal reminders", and that there is no "Toolbar side" row</action>
+     <action>Tap the Home tab in the bottom toolbar</action>
+     <action>Rotate the device to landscape</action>
+     <action>Verify that the toolbar is a vertical pill in the bottom right corner showing four icons with no text labels, and that the add button sits directly below it</action>
+     <action>Verify that no subscription row or price is covered by the toolbar or the add button</action>
+     <action>Rotate the device back to portrait</action>
+     <action>Verify that the toolbar is a horizontal pill centred along the bottom again</action>
+   </actions>
+</journey>
