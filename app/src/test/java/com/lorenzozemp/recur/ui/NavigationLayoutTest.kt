@@ -6,6 +6,8 @@ import com.lorenzozemp.recur.ui.NavigationLayout.Centered
 import com.lorenzozemp.recur.ui.NavigationLayout.HorizontalCorner
 import com.lorenzozemp.recur.ui.NavigationLayout.VerticalCorner
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Which toolbar a window gets, and when the content has to step aside for it. */
@@ -38,6 +40,14 @@ class NavigationLayoutTest {
     @Test fun contentStepsAsideWhenTheMarginIsTooNarrow() {
         assertEquals(96.dp, toolbarLaneInset(830.dp))
         assertEquals(96.dp, toolbarLaneInset(700.dp))
+    }
+
+    @Test fun onlyTabletsAndFoldablesGetToChooseASide() {
+        // An ordinary phone, even though it is wide when turned sideways.
+        assertFalse(canChooseToolbarSide(smallestScreenWidthDp = 412, hasHinge = false))
+        // A folded phone reports its cover screen, so the hinge decides.
+        assertTrue(canChooseToolbarSide(smallestScreenWidthDp = 412, hasHinge = true))
+        assertTrue(canChooseToolbarSide(smallestScreenWidthDp = 600, hasHinge = false))
     }
 
     @Test fun toolbarSideIsStoredByKeyAndDefaultsToRight() {

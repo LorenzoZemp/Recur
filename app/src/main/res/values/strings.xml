@@ -92,6 +92,10 @@
     <string name="appearance_dark">Dark</string>
     <string name="settings_wallpaper_colors">Wallpaper colours</string>
     <string name="settings_wallpaper_colors_note">Replaces the paper with colours from your wallpaper</string>
+    <string name="settings_toolbar_side">Toolbar side</string>
+    <string name="settings_toolbar_side_note">On unfolded and tablet screens</string>
+    <string name="toolbar_side_left">Left</string>
+    <string name="toolbar_side_right">Right</string>
     <string name="settings_reminders">Renewal reminders</string>
     <string name="settings_reminders_note">Schedules are set per subscription</string>
     <string name="settings_about">About Recur</string>

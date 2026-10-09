@@ -48,6 +48,9 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import android.content.pm.PackageManager
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -224,13 +227,20 @@ private fun TabContent(
             if (showPrivacy) {
                 PrivacyScreen(contentPadding = listPadding, onBack = { onShowPrivacy(false) })
             } else {
+                val context = LocalContext.current
+                val showToolbarSide = canChooseToolbarSide(
+                    smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
+                    hasHinge = context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
+                )
                 SettingsScreen(
                     state = state,
                     contentPadding = listPadding,
+                    showToolbarSide = showToolbarSide,
                     actions = SettingsActions(
                         onSortOrder = viewModel::setSortOrder,
                         onAppearance = viewModel::setAppearance,
                         onWallpaperColors = viewModel::setUseWallpaperColors,
+                        onToolbarSide = viewModel::setToolbarSide,
                         onReminders = viewModel::setRemindersEnabled,
                         onDismissSystemSettingsOffer = viewModel::dismissSystemSettingsOffer,
                         onOpenPrivacy = { onShowPrivacy(true) },

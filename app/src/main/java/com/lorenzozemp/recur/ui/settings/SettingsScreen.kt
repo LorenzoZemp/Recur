@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.ContextCompat
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.data.AppAppearance
+import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
 import com.lorenzozemp.recur.ui.RecurUiState
 import com.lorenzozemp.recur.ui.paper.GroupLabel
@@ -60,6 +61,7 @@ class SettingsActions(
     val onSortOrder: (SubscriptionSortOrder) -> Unit,
     val onAppearance: (AppAppearance) -> Unit,
     val onWallpaperColors: (Boolean) -> Unit,
+    val onToolbarSide: (ToolbarSide) -> Unit,
     /** Enabled, whether notification permission is granted, and whether Android would ask again. */
     val onReminders: (enabled: Boolean, permissionGranted: Boolean, canAskAgain: Boolean) -> Unit,
     val onDismissSystemSettingsOffer: () -> Unit,
@@ -76,6 +78,8 @@ fun SettingsScreen(
     contentPadding: PaddingValues,
     actions: SettingsActions,
     modifier: Modifier = Modifier,
+    /** False on phones that never unfold, where the toolbar has no side to choose. */
+    showToolbarSide: Boolean = false,
 ) {
     val preferences = state.preferences
     val onRemindersSwitch = rememberReminderSwitchHandler(actions.onReminders)
@@ -100,7 +104,14 @@ fun SettingsScreen(
                     onSelect = actions.onSortOrder,
                 )
             }
-            AppearanceRow(preferences.appearance, actions.onAppearance)
+            ChoiceRow(
+                icon = R.drawable.ic_contrast,
+                label = stringResource(R.string.settings_appearance),
+                options = AppAppearance.entries,
+                selected = preferences.appearance,
+                titleRes = { it.titleRes },
+                onSelect = actions.onAppearance,
+            )
             SegmentRow(SegmentPosition.Middle, minHeight = RecurDimens.rowSubscription, leadingIcon = R.drawable.ic_palette) {
                 RowTitle(
                     stringResource(R.string.settings_wallpaper_colors),
@@ -111,6 +122,17 @@ fun SettingsScreen(
                     checked = preferences.useWallpaperColors,
                     onCheckedChange = actions.onWallpaperColors,
                     label = stringResource(R.string.settings_wallpaper_colors),
+                )
+            }
+            if (showToolbarSide) {
+                ChoiceRow(
+                    icon = R.drawable.ic_swap_horiz,
+                    label = stringResource(R.string.settings_toolbar_side),
+                    supporting = stringResource(R.string.settings_toolbar_side_note),
+                    options = ToolbarSide.entries,
+                    selected = preferences.toolbarSide,
+                    titleRes = { it.titleRes },
+                    onSelect = actions.onToolbarSide,
                 )
             }
             SegmentRow(SegmentPosition.Last, minHeight = RecurDimens.rowSubscription, leadingIcon = R.drawable.ic_notifications) {
@@ -198,12 +220,19 @@ private fun RowTitle(title: String, modifier: Modifier = Modifier, supporting: S
     }
 }
 
-/** Three choices fit on one line, so they are buttons side by side rather than a menu. */
+/** A few choices that fit on one line, so they are buttons side by side rather than a menu. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AppearanceRow(selected: AppAppearance, onSelect: (AppAppearance) -> Unit) {
+private fun <T> ChoiceRow(
+    icon: Int,
+    label: String,
+    options: List<T>,
+    selected: T,
+    titleRes: (T) -> Int,
+    onSelect: (T) -> Unit,
+    supporting: String? = null,
+) {
     val colors = MaterialTheme.colorScheme
-    val label = stringResource(R.string.settings_appearance)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -215,14 +244,13 @@ private fun AppearanceRow(selected: AppAppearance, onSelect: (AppAppearance) -> 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RecurDimens.space5),
         ) {
-            Icon(painterResource(R.drawable.ic_contrast), contentDescription = null, tint = colors.primary)
-            Text(label, style = RecurType.titleMedium)
+            Icon(painterResource(icon), contentDescription = null, tint = colors.primary)
+            RowTitle(label, supporting = supporting)
         }
         Row(
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
-            val options = AppAppearance.entries
             options.forEachIndexed { index, option ->
                 ToggleButton(
                     checked = option == selected,
@@ -241,7 +269,7 @@ private fun AppearanceRow(selected: AppAppearance, onSelect: (AppAppearance) -> 
                         checkedContentColor = colors.onPrimary,
                     ),
                 ) {
-                    Text(stringResource(option.titleRes), style = RecurType.labelLargeEmphasized, maxLines = 1)
+                    Text(stringResource(titleRes(option)), style = RecurType.labelLargeEmphasized, maxLines = 1)
                 }
             }
         }
@@ -298,4 +326,10 @@ private val AppAppearance.titleRes: Int
         AppAppearance.System -> R.string.appearance_system
         AppAppearance.Light -> R.string.appearance_light
         AppAppearance.Dark -> R.string.appearance_dark
+    }
+
+private val ToolbarSide.titleRes: Int
+    get() = when (this) {
+        ToolbarSide.Left -> R.string.toolbar_side_left
+        ToolbarSide.Right -> R.string.toolbar_side_right
     }

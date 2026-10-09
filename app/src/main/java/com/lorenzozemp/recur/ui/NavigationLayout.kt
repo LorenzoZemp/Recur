@@ -45,5 +45,14 @@ fun toolbarLaneInset(availableWidth: Dp): Dp {
     return if (margin >= lane) 0.dp else lane
 }
 
+/**
+ * Whether this device can ever show the toolbar in a corner the person would
+ * want to choose: a tablet, or a phone that unfolds. A folded phone reports a
+ * phone-sized screen, so the hinge is what gives it away. Ordinary phones are
+ * left out even though landscape is wide, to keep their settings short.
+ */
+fun canChooseToolbarSide(smallestScreenWidthDp: Int, hasHinge: Boolean): Boolean =
+    hasHinge || smallestScreenWidthDp >= NavigationLayout.WideMinWidth.value
+
 /** Gap between a corner toolbar and the edges of the screen. */
 val ToolbarCornerMargin = RecurDimens.space7
