@@ -1,0 +1,18 @@
+<journey name="Delete from the detail sheet and from the editor">
+   <description>
+      Start state: the six sample subscriptions, with the Home tab open.
+      Delete works straight away from the detail sheet and from the editor, and Undo brings the subscription back.
+   </description>
+   <actions>
+     <action>Tap the "Netflix" row</action>
+     <action>Tap "Delete subscription"</action>
+     <action>Verify that the sheet has closed, Home has no "Netflix" row, and a message reading "Netflix deleted" with an "Undo" action is shown</action>
+     <action>Tap "Undo"</action>
+     <action>Verify that the "Netflix" row is back in the list showing $22.99</action>
+     <action>Tap the "Spotify" row, then tap "Edit"</action>
+     <action>Scroll to the end of the editor and tap "Delete subscription"</action>
+     <action>Verify that the editor has closed, Home has no "Spotify" row, and a message reading "Spotify deleted" with an "Undo" action is shown</action>
+     <action>Tap "Undo"</action>
+     <action>Verify that the "Spotify" row is back in the list showing $13.99</action>
+   </actions>
+</journey>

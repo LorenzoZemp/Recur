@@ -1,0 +1,28 @@
+<journey name="Prices that cannot be saved">
+   <description>
+      Start state: empty app on a phone set to a US or Australian region, with Currency on Auto.
+      A malformed or out-of-range price is explained and nothing is saved; a free subscription is allowed.
+      The highest price depends on the currency: 9,999 in dollars, more in currencies with small units.
+   </description>
+   <actions>
+     <action>Tap the "Add subscription" button</action>
+     <action>Tap the Name field and type "Trial"</action>
+     <action>Tap the Price field and type "1.2.3"</action>
+     <action>Tap "Save"</action>
+     <action>Verify that the sheet is still open and shows "Enter a valid price using your region’s decimal separator."</action>
+     <action>Clear the Price field and type "10000"</action>
+     <action>Verify that the sheet shows "Enter a price between 0 and 9,999."</action>
+     <action>Clear the Price field and type "0"</action>
+     <action>Tap "Save"</action>
+     <action>Verify that the sheet has closed, Home lists a row named "Trial" showing $0.00, and the large total at the top is $0.00</action>
+     <action>Tap the Settings tab in the bottom toolbar, tap the "Currency" row, tap "South Korean Won" and swipe the sheet down</action>
+     <action>Tap the Home tab in the bottom toolbar and tap the add button</action>
+     <action>Tap the Name field and type "Streaming"</action>
+     <action>Tap the Price field and type "10000000"</action>
+     <action>Tap "Save"</action>
+     <action>Verify that the sheet is still open and shows "Enter a price between 0 and 9,999,999."</action>
+     <action>Clear the Price field and type "17000"</action>
+     <action>Tap "Save"</action>
+     <action>Verify that the sheet has closed and Home lists a row named "Streaming" showing ₩17,000</action>
+   </actions>
+</journey>

@@ -1,0 +1,22 @@
+<journey name="Refusing notifications leaves reminders off">
+   <description>
+      Start state: any subscriptions on a fresh install, so Android has not yet asked about notifications,
+      with the Settings tab open.
+      Refusing notification permission leaves the switch off. Once Android will no longer ask,
+      Recur offers a way to system settings instead of doing nothing.
+   </description>
+   <actions>
+     <action>Tap the "Renewal reminders" switch</action>
+     <action>Tap "Don't allow" in Android's notification prompt</action>
+     <action>Verify that Settings is shown and the "Renewal reminders" switch is off</action>
+     <action>Tap the "Renewal reminders" switch</action>
+     <action>Tap "Don't allow" in Android's notification prompt</action>
+     <action>Verify that a dialog titled "Notifications are off" is shown with an "Open settings" button</action>
+     <action>Tap "Cancel"</action>
+     <action>Verify that the "Renewal reminders" switch is off</action>
+     <action>Tap the "Renewal reminders" switch</action>
+     <action>Verify that the "Notifications are off" dialog is shown again, without Android's own prompt</action>
+     <action>Tap "Open settings"</action>
+     <action>Verify that Android's notification settings for Recur are shown</action>
+   </actions>
+</journey>

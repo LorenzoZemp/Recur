@@ -53,7 +53,12 @@ adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver --ez clear tr
 
 # The six sample subscriptions
 adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver
+
+# The six samples plus "Reminder test", due today with its reminder 4 minutes away
+adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver --ei reminderInMinutes 4
 ```
+
+The reminder journeys (`reminders-*.journey.xml`) start from a fresh install, so Android has not yet asked about notifications. `adb shell pm clear com.lorenzozemp.recur` gets back to that. Reminders use inexact alarms, so `reminder-notification` can take up to ten minutes after the reminder time.
 
 ### Foldables and tablets
 

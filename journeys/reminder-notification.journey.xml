@@ -1,0 +1,16 @@
+<journey name="A renewal reminder arrives and opens its subscription">
+   <description>
+      Start state: renewal reminders on, and a subscription named "Reminder test" that is due today with its
+      reminder time a few minutes away (the README shows how to seed one), with Recur closed to the home screen.
+      Reminders are inexact, so the notification may take up to ten minutes after its time to arrive.
+      Exactly one notification arrives, and tapping it opens that subscription.
+   </description>
+   <actions>
+     <action>Swipe down from the top of the screen to open the notification shade once the reminder time has passed</action>
+     <action>Verify that exactly one Recur notification is shown, titled "Reminder test" and reading "Payment is due today"</action>
+     <action>Tap the Recur notification</action>
+     <action>Verify that Recur opens showing a detail sheet for "Reminder test"</action>
+     <action>Swipe down from the top of the screen to open the notification shade</action>
+     <action>Verify that no Recur notification is shown</action>
+   </actions>
+</journey>

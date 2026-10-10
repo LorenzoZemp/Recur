@@ -1,0 +1,28 @@
+<journey name="Turning renewal reminders on and off">
+   <description>
+      Start state: the six sample subscriptions on a fresh install, so Android has not yet asked about notifications,
+      with the Home tab open.
+      The reminders switch asks for notification permission the first time, and a subscription's
+      reminder schedule can only be edited while reminders are on.
+   </description>
+   <actions>
+     <action>Tap the "Netflix" row, then tap "Edit"</action>
+     <action>Verify that the Reminder group shows "Turn on renewal reminders in Settings to edit this schedule."</action>
+     <action>Tap the close button at the top left of the sheet</action>
+     <action>Tap the Settings tab in the bottom toolbar</action>
+     <action>Verify that the "Renewal reminders" switch is off</action>
+     <action>Tap the "Renewal reminders" switch</action>
+     <action>Verify that Android asks whether to allow Recur to send notifications</action>
+     <action>Tap "Allow"</action>
+     <action>Verify that the "Renewal reminders" switch is on</action>
+     <action>Tap the Home tab in the bottom toolbar, tap the "Netflix" row, then tap "Edit"</action>
+     <action>Verify that the Reminder group shows "Remind me" with the value "Payment day" and "Time" with a time of day, and no longer shows the note about turning reminders on</action>
+     <action>Tap the value beside "Remind me" and tap "1 day before"</action>
+     <action>Tap "Save"</action>
+     <action>Tap the "Netflix" row, then tap "Edit"</action>
+     <action>Verify that "Remind me" reads "1 day before"</action>
+     <action>Tap the close button at the top left of the sheet</action>
+     <action>Tap the Settings tab in the bottom toolbar and tap the "Renewal reminders" switch</action>
+     <action>Verify that the "Renewal reminders" switch is off</action>
+   </actions>
+</journey>

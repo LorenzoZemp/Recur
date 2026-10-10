@@ -1,0 +1,19 @@
+<journey name="Selecting a day on the calendar">
+   <description>
+      Start state: the six sample subscriptions, with the Calendar tab open and its card minimised.
+      In the full grid, tapping a day lists that day's payments, and a payment opens its subscription.
+   </description>
+   <actions>
+     <action>Tap the control that expands the calendar</action>
+     <action>Tap day 18 in the grid</action>
+     <action>Verify that day 18 is highlighted as selected, the heading below the card names the 18th, and a "Netflix" row showing $22.99 is listed under it</action>
+     <action>Tap the "Netflix" row</action>
+     <action>Verify that a detail sheet shows "Netflix"</action>
+     <action>Tap the close button at the top left of the sheet</action>
+     <action>Tap day 20 in the grid</action>
+     <action>Verify that the text "No payments on this day." is shown</action>
+     <action>Tap "Today"</action>
+     <action>Verify that today's date is selected again</action>
+     <action>Tap the control that minimises the calendar</action>
+   </actions>
+</journey>

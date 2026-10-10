@@ -1,0 +1,17 @@
+<journey name="A half-typed draft survives Android closing the app">
+   <description>
+      Start state: empty app, with the Home tab open.
+      If Android closes Recur while it is in the background, coming back shows the same editor
+      with everything that was typed.
+   </description>
+   <actions>
+     <action>Tap the "Add subscription" button</action>
+     <action>Tap the Name field and type "Half typed"</action>
+     <action>Tap the Price field and type "12.50"</action>
+     <action>Press the system Home button, then have Android close the app in the background (adb shell am kill com.lorenzozemp.recur)</action>
+     <action>Open Recur again from the Recents screen</action>
+     <action>Verify that the "Add subscription" sheet is open, the Name field reads "Half typed" and the Price field reads "12.50"</action>
+     <action>Tap "Save"</action>
+     <action>Verify that Home lists a row named "Half typed" showing $12.50</action>
+   </actions>
+</journey>

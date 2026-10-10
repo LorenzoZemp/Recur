@@ -1,0 +1,20 @@
+<journey name="Appearance and wallpaper colours">
+   <description>
+      Start state: any subscriptions, the phone in light theme, Appearance on System and Wallpaper colours off,
+      with the Settings tab open.
+      Appearance overrides the phone's theme, and Wallpaper colours swaps the paper for the wallpaper's palette.
+   </description>
+   <actions>
+     <action>Verify that the screen has a light, warm paper background and the "System" choice is selected under "Appearance"</action>
+     <action>Tap "Dark"</action>
+     <action>Verify that the screen now has a dark background with light text, the status bar icons are light, and "Dark" is the selected choice</action>
+     <action>Tap the Home tab in the bottom toolbar</action>
+     <action>Verify that Home is also dark, with every name and price readable</action>
+     <action>Tap the Settings tab in the bottom toolbar and tap "Light"</action>
+     <action>Verify that the screen is light again and the status bar icons are dark</action>
+     <action>Tap the "Wallpaper colours" switch</action>
+     <action>Verify that the switch is on and the background has changed from warm paper to a colour drawn from the wallpaper</action>
+     <action>Tap the "Wallpaper colours" switch, then tap "System"</action>
+     <action>Verify that the warm paper background is back and "System" is the selected choice</action>
+   </actions>
+</journey>
