@@ -1,4 +1,4 @@
-<!-- The orbit arrow alone, tinted by the system when themed icons are on. -->
+<!-- The whole Recur mark in one colour, tinted by the system when themed icons are on. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -20,5 +20,8 @@
           android:fillColor="#FF000000"
           android:pathData="M579.45,265.16L688.42,297.24C697.54,299.93 706.64,292.92 706.36,283.41L703.15,171.17C702.82,159.78 689.77,153.53 680.7,160.41L574.94,240.58C565.79,247.52 568.43,261.92 579.45,265.16Z" />
     </group>
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M251,360a109,109 0 1,0 218,0a109,109 0 1,0 -218,0Z" />
   </group>
 </vector>

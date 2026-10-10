@@ -1,6 +1,8 @@
 package com.lorenzozemp.recur.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Snackbar
@@ -36,13 +39,24 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -221,33 +235,13 @@ private fun TabContent(
             contentPadding = listPadding,
             onOpen = viewModel::presentDetail,
         )
-        RecurTab.Settings -> {
-            // Privacy is the one screen pushed on top of a destination.
-            BackHandler(enabled = showPrivacy) { onShowPrivacy(false) }
-            if (showPrivacy) {
-                PrivacyScreen(contentPadding = listPadding, onBack = { onShowPrivacy(false) })
-            } else {
-                val context = LocalContext.current
-                val showToolbarSide = canChooseToolbarSide(
-                    smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
-                    hasHinge = context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
-                )
-                SettingsScreen(
-                    state = state,
-                    contentPadding = listPadding,
-                    showToolbarSide = showToolbarSide,
-                    actions = SettingsActions(
-                        onSortOrder = viewModel::setSortOrder,
-                        onAppearance = viewModel::setAppearance,
-                        onWallpaperColors = viewModel::setUseWallpaperColors,
-                        onToolbarSide = viewModel::setToolbarSide,
-                        onReminders = viewModel::setRemindersEnabled,
-                        onDismissSystemSettingsOffer = viewModel::dismissSystemSettingsOffer,
-                        onOpenPrivacy = { onShowPrivacy(true) },
-                    ),
-                )
-            }
-        }
+        RecurTab.Settings -> SettingsDestination(
+            state = state,
+            viewModel = viewModel,
+            listPadding = listPadding,
+            showPrivacy = showPrivacy,
+            onShowPrivacy = onShowPrivacy,
+        )
         RecurTab.Calendar -> CalendarScreen(
             state = state,
             contentPadding = listPadding,
@@ -261,6 +255,127 @@ private fun TabContent(
         )
     }
 }
+
+/**
+ * Settings, with Privacy pushed over it.
+ *
+ * Privacy is its own sheet of paper lying on top. The back gesture shrinks
+ * it under the finger so Settings shows around it before the swipe is
+ * committed, and letting go either drops it back or carries it away.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SettingsDestination(
+    state: RecurUiState,
+    viewModel: RecurViewModel,
+    listPadding: PaddingValues,
+    showPrivacy: Boolean,
+    onShowPrivacy: (Boolean) -> Unit,
+) {
+    // 0 is Settings alone, 1 is Privacy alone.
+    val reveal = remember { Animatable(if (showPrivacy) 1f else 0f) }
+    // Privacy leaves towards the side the swipe is heading: +1 right, -1 left.
+    var exitDirection by remember { mutableFloatStateOf(1f) }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val scope = rememberCoroutineScope()
+    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val outline = MaterialTheme.colorScheme.outlineVariant
+
+    LaunchedEffect(showPrivacy) { reveal.animateTo(if (showPrivacy) 1f else 0f, spec) }
+
+    PredictiveBackHandler(enabled = showPrivacy) { swipe ->
+        try {
+            swipe.collect { event ->
+                exitDirection = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+                // The finger only takes Privacy part of the way; committing does the rest.
+                reveal.snapTo(1f - event.progress * PrivacyHeldShare)
+            }
+            onShowPrivacy(false)
+        } catch (cancelled: CancellationException) {
+            // The swipe was let go early, so Privacy settles back into place.
+            scope.launch { reveal.animateTo(1f, spec) }
+            throw cancelled
+        }
+    }
+
+    // Each screen leaves the tree once fully hidden, so TalkBack never finds it.
+    val settingsVisible by remember { derivedStateOf { reveal.value < 1f } }
+    val privacyVisible by remember { derivedStateOf { reveal.value > 0f } }
+    // Keeps Settings scrolled where it was while Privacy covers it.
+    val saved = rememberSaveableStateHolder()
+
+    // How far Privacy has shrunk under the finger, then how far it has left: each 0 to 1.
+    fun held() = ((1f - reveal.value) / PrivacyHeldShare).coerceIn(0f, 1f)
+    fun leaving() = (1f - reveal.value / (1f - PrivacyHeldShare)).coerceIn(0f, 1f)
+
+    Box(Modifier.fillMaxSize()) {
+        if (settingsVisible) {
+            saved.SaveableStateProvider("settings") {
+                val context = LocalContext.current
+                val showToolbarSide = canChooseToolbarSide(
+                    smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
+                    hasHinge = context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
+                )
+                SettingsScreen(
+                    state = state,
+                    contentPadding = listPadding,
+                    showToolbarSide = showToolbarSide,
+                    // Dimmed while Privacy is over it, so the sheet on top stands out.
+                    modifier = Modifier.graphicsLayer { alpha = 0.5f + 0.5f * leaving() },
+                    actions = SettingsActions(
+                        onSortOrder = viewModel::setSortOrder,
+                        onAppearance = viewModel::setAppearance,
+                        onWallpaperColors = viewModel::setUseWallpaperColors,
+                        onToolbarSide = viewModel::setToolbarSide,
+                        onReminders = viewModel::setRemindersEnabled,
+                        onDismissSystemSettingsOffer = viewModel::dismissSystemSettingsOffer,
+                        onOpenPrivacy = {
+                            exitDirection = if (isRtl) -1f else 1f
+                            onShowPrivacy(true)
+                        },
+                    ),
+                )
+            }
+        }
+        if (privacyVisible) {
+            PaperScreen(
+                showTexture = !state.preferences.useWallpaperColors,
+                modifier = Modifier
+                    .graphicsLayer {
+                        val scale = 1f - 0.1f * held()
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = exitDirection * (held() * 48.dp.toPx() + leaving() * 72.dp.toPx())
+                        alpha = 1f - leaving()
+                        shape = RoundedCornerShape(RecurDimens.radiusSheet * held())
+                        clip = true
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        // Paper on paper has no edge of its own, so the lifted sheet gets a hairline.
+                        val corner = (RecurDimens.radiusSheet * held()).toPx()
+                        drawRoundRect(
+                            color = outline,
+                            alpha = held(),
+                            cornerRadius = CornerRadius(corner),
+                            style = Stroke(2.dp.toPx()),
+                        )
+                    },
+            ) {
+                PrivacyScreen(
+                    contentPadding = listPadding,
+                    onBack = {
+                        exitDirection = if (isRtl) -1f else 1f
+                        onShowPrivacy(false)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The share of the Privacy transition the back swipe drives; the rest plays on release. */
+private const val PrivacyHeldShare = 0.6f
 
 /** Plays the haptic for each confirm or reject the view model reports. */
 @Composable
@@ -290,13 +405,14 @@ private fun UndoSnackbar(state: RecurUiState, snackbars: SnackbarHostState, view
     }
 }
 
-/** A bottom sheet with the app's corners and drag handle. */
+/** A bottom sheet with the app's corners and, unless [showHandle] is off, its drag handle. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PaperSheet(
     onDismissRequest: () -> Unit,
     sheetState: androidx.compose.material3.SheetState,
     containerColor: Color,
+    showHandle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -309,10 +425,14 @@ private fun PaperSheet(
         // sheet still drags from anywhere and still offers "dismiss" to TalkBack.
         dragHandle = null,
     ) {
-        BottomSheetDefaults.DragHandle(
-            modifier = Modifier.align(Alignment.CenterHorizontally).clearAndSetSemantics { },
-            color = MaterialTheme.colorScheme.outline,
-        )
+        if (showHandle) {
+            BottomSheetDefaults.DragHandle(
+                modifier = Modifier.align(Alignment.CenterHorizontally).clearAndSetSemantics { },
+                color = MaterialTheme.colorScheme.outline,
+            )
+        } else {
+            Spacer(Modifier.height(RecurDimens.space3))
+        }
         content()
     }
 }
@@ -334,6 +454,8 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 onDismissRequest = viewModel::dismissSheet,
                 sheetState = rememberFullHeightSheetState(),
                 containerColor = colors.surfaceContainerLow,
+                // Like the editor, it has its own Close button, so the handle is left off.
+                showHandle = false,
             ) {
                 DetailSheetContent(
                     subscription = sheet.subscription,
@@ -363,6 +485,8 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 },
                 // The editor is a full screen of paper, so it uses the paper colour, not the card colour.
                 containerColor = colors.surface,
+                // It closes with its own Close button, and a handle invites a swipe it may refuse.
+                showHandle = false,
             ) {
                 EditorSheetContent(
                     editor = editor,
