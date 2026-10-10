@@ -1,0 +1,33 @@
+<journey name="Currency setting relabels every amount">
+   <description>
+      Start state: the six sample subscriptions on a phone set to an Australian or US region,
+      with Currency left on Auto and the Home tab open.
+      The Currency setting changes the symbol and decimals shown for every amount.
+      Amounts are never converted.
+   </description>
+   <actions>
+     <action>Verify that the amounts on Home are shown with a "$" symbol and two decimals</action>
+     <action>Tap the Settings icon in the toolbar</action>
+     <action>Verify that a "Currency" row is shown under "Sort by", its value is "Auto" and it has a "$" where the other rows have an icon</action>
+     <action>Tap the "Currency" row</action>
+     <action>Verify that a sheet opens with "Auto" first and ticked, followed by currencies in alphabetical order, each with its symbol before the name and its three-letter code against the right edge, except the ticked row, whose code sits left of its tick</action>
+     <action>Scroll the sheet to the end and verify that the list runs behind the gesture bar to the bottom edge of the screen, and that the last row, "US Dollar", rests clear of the bar</action>
+     <action>Tap "Thai Baht"</action>
+     <action>Verify that the code "THB" slides left as a tick appears beside it, and the tick leaves "Auto"</action>
+     <action>Verify that the sheet stays open</action>
+     <action>Swipe the sheet down to close it</action>
+     <action>Verify that the "Currency" row now reads "THB" with a "฿" in place of the "$"</action>
+     <action>Tap the Home icon in the toolbar</action>
+     <action>Verify that every amount now starts with "฿" and keeps the same digits as before</action>
+     <action>Tap the add button</action>
+     <action>Verify that the price field is labelled "Price (THB)"</action>
+     <action>Close the editor without saving</action>
+     <action>Tap the Settings icon in the toolbar, tap the "Currency" row, tap "Swiss Franc" and swipe the sheet down</action>
+     <action>Verify that the "Currency" row reads "CHF" and shows a "$", because the franc has no symbol of its own</action>
+     <action>Tap the "Currency" row, tap "Japanese Yen" and swipe the sheet down</action>
+     <action>Tap the Home icon in the toolbar</action>
+     <action>Verify that every amount now starts with "¥" and shows no decimals</action>
+     <action>Tap the Settings icon in the toolbar, tap the "Currency" row, tap "Auto" and swipe the sheet down</action>
+     <action>Verify that the "Currency" row reads "Auto" again</action>
+   </actions>
+</journey>

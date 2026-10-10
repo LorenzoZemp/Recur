@@ -71,7 +71,7 @@ internal class WidgetSource(
     val preferences: UserPreferences,
     val environment: AppEnvironment,
 ) {
-    val money = MoneyFormatter(environment.locale)
+    val money = MoneyFormatter(environment.locale, preferences.currencyCode)
     val dates = DateFormats(environment.locale)
     val today: LocalDate get() = environment.today
 

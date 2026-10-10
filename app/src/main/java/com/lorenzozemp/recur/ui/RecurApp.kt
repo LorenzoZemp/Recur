@@ -327,6 +327,7 @@ private fun SettingsDestination(
                         onAppearance = viewModel::setAppearance,
                         onWallpaperColors = viewModel::setUseWallpaperColors,
                         onToolbarSide = viewModel::setToolbarSide,
+                        onCurrency = viewModel::setCurrencyCode,
                         onReminders = viewModel::setRemindersEnabled,
                         onDismissSystemSettingsOffer = viewModel::dismissSystemSettingsOffer,
                         onOpenPrivacy = {
@@ -405,16 +406,24 @@ private fun UndoSnackbar(state: RecurUiState, snackbars: SnackbarHostState, view
     }
 }
 
-/** A bottom sheet with the app's corners and, unless [showHandle] is off, its drag handle. */
+/**
+ * A bottom sheet with the app's corners and, unless [showHandle] is off, its drag handle.
+ *
+ * With [underNavigationBar] the content runs down behind the gesture bar
+ * instead of stopping above it, so a scrolling list isn't cut off short of
+ * the screen's edge. The content then adds that inset to its own padding.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PaperSheet(
+internal fun PaperSheet(
     onDismissRequest: () -> Unit,
     sheetState: androidx.compose.material3.SheetState,
     containerColor: Color,
     showHandle: Boolean = true,
+    underNavigationBar: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val insets = BottomSheetDefaults.modalWindowInsets
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
@@ -424,6 +433,9 @@ private fun PaperSheet(
         // handle" tooltip, so the bar is drawn as plain content instead. The
         // sheet still drags from anywhere and still offers "dismiss" to TalkBack.
         dragHandle = null,
+        contentWindowInsets = {
+            if (underNavigationBar) insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else insets
+        },
     ) {
         if (showHandle) {
             BottomSheetDefaults.DragHandle(

@@ -30,7 +30,7 @@ data class RecurUiState(
     val issue: RecurIssue?,
     val reminders: ReminderUiState,
 ) {
-    val money: MoneyFormatter = MoneyFormatter(environment.locale)
+    val money: MoneyFormatter = MoneyFormatter(environment.locale, preferences.currencyCode)
     val today: LocalDate get() = environment.today
 
     fun subscription(id: UUID): Subscription? = subscriptions.firstOrNull { it.id == id }

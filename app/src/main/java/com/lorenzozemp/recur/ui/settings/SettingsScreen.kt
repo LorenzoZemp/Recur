@@ -7,19 +7,35 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +43,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,15 +57,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.data.AppAppearance
 import com.lorenzozemp.recur.data.ToolbarSide
+import com.lorenzozemp.recur.domain.CurrencyChoices
+import com.lorenzozemp.recur.domain.MoneyFormatter
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
+import com.lorenzozemp.recur.ui.PaperSheet
 import com.lorenzozemp.recur.ui.RecurUiState
 import com.lorenzozemp.recur.ui.paper.GroupLabel
 import com.lorenzozemp.recur.ui.paper.MenuValue
@@ -55,6 +83,7 @@ import com.lorenzozemp.recur.ui.paper.SegmentPosition
 import com.lorenzozemp.recur.ui.paper.SegmentRow
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
+import java.util.Locale
 
 /** Everything Settings can ask the view model to do. */
 class SettingsActions(
@@ -62,6 +91,8 @@ class SettingsActions(
     val onAppearance: (AppAppearance) -> Unit,
     val onWallpaperColors: (Boolean) -> Unit,
     val onToolbarSide: (ToolbarSide) -> Unit,
+    /** A currency code, or null for "Auto". */
+    val onCurrency: (String?) -> Unit,
     /** Enabled, whether notification permission is granted, and whether Android would ask again. */
     val onReminders: (enabled: Boolean, permissionGranted: Boolean, canAskAgain: Boolean) -> Unit,
     val onDismissSystemSettingsOffer: () -> Unit,
@@ -72,6 +103,7 @@ class SettingsActions(
  * Preferences with their controls inline. There is only one place to go
  * from here (Privacy), so no row ever holds two tappable destinations.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     state: RecurUiState,
@@ -83,6 +115,7 @@ fun SettingsScreen(
 ) {
     val preferences = state.preferences
     val onRemindersSwitch = rememberReminderSwitchHandler(actions.onReminders)
+    var isPickingCurrency by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -103,6 +136,34 @@ fun SettingsScreen(
                     titleRes = { it.titleRes },
                     onSelect = actions.onSortOrder,
                 )
+            }
+            val currencyLabel = stringResource(R.string.settings_currency)
+            val currencyValue = preferences.currencyCode ?: stringResource(R.string.currency_auto)
+            SegmentRow(
+                SegmentPosition.Middle,
+                onClick = { isPickingCurrency = true },
+                modifier = Modifier.semantics { stateDescription = currencyValue },
+            ) {
+                // The currency's own symbol stands where the other rows have an icon.
+                Box(Modifier.size(24.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+                    Text(
+                        CurrencyChoices.iconSymbol(state.money.currency),
+                        style = RecurType.titleLargeEmphasized,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                RowTitle(currencyLabel, Modifier.weight(1f))
+                // Grouped so the value sits against its arrow, like "Sort by" above.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(currencyValue, style = RecurType.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Icon(
+                        painterResource(R.drawable.ic_arrow_drop_down),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
             ChoiceRow(
                 icon = R.drawable.ic_contrast,
@@ -181,6 +242,98 @@ fun SettingsScreen(
 
     if (state.reminders.offerSystemSettings) {
         NotificationsOffDialog(actions.onDismissSystemSettingsOffer)
+    }
+
+    if (isPickingCurrency) {
+        val sheetState = rememberModalBottomSheetState()
+        PaperSheet(
+            onDismissRequest = { isPickingCurrency = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            underNavigationBar = true,
+        ) {
+            CurrencyPickerContent(
+                locale = state.environment.locale,
+                selectedCode = preferences.currencyCode,
+                // The sheet stays open after a pick; swiping it down closes it.
+                onPick = actions.onCurrency,
+            )
+        }
+    }
+}
+
+/**
+ * "Auto" first, then every currency Recur offers by name. Tapping one
+ * applies it straight away and leaves the sheet open.
+ */
+@Composable
+private fun CurrencyPickerContent(locale: Locale, selectedCode: String?, onPick: (String?) -> Unit) {
+    val currencies = remember(locale) { CurrencyChoices.sortedByName(locale) }
+    val title = stringResource(R.string.settings_currency)
+    // The list scrolls behind the gesture bar; this lets the last row clear it.
+    val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().semantics { paneTitle = title },
+        contentPadding = PaddingValues(bottom = navigationBar + RecurDimens.space5),
+    ) {
+        item(key = "auto") {
+            val regional = MoneyFormatter.currencyFor(locale)
+            CurrencyRow(
+                symbol = CurrencyChoices.symbol(regional, locale),
+                name = stringResource(R.string.currency_auto),
+                // Shows what Auto currently means on this phone.
+                code = regional.currencyCode,
+                isSelected = selectedCode == null,
+                onClick = { onPick(null) },
+            )
+        }
+        items(currencies, key = { it.currencyCode }) { currency ->
+            CurrencyRow(
+                symbol = CurrencyChoices.symbol(currency, locale),
+                name = currency.getDisplayName(locale),
+                code = currency.currencyCode,
+                isSelected = currency.currencyCode == selectedCode,
+                onClick = { onPick(currency.currencyCode) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CurrencyRow(symbol: String, name: String, code: String, isSelected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = RecurDimens.rowSettings)
+            .padding(horizontal = RecurDimens.space7),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // A fixed column, wide enough for "CHF", so the names line up.
+        Text(
+            symbol,
+            style = RecurType.titleMediumEmphasized,
+            color = colors.primary,
+            maxLines = 1,
+            modifier = Modifier.width(44.dp + RecurDimens.space4),
+        )
+        Text(name, style = RecurType.bodyLarge, modifier = Modifier.weight(1f).padding(end = RecurDimens.space4))
+        Text(code, style = RecurType.bodyLarge, color = colors.onSurfaceVariant)
+        // The tick takes no room until its row is picked, so the codes sit at
+        // the edge and the chosen one slides left as its tick grows in.
+        AnimatedVisibility(
+            visible = isSelected,
+            enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
+            exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.padding(start = RecurDimens.space4),
+            )
+        }
     }
 }
 

@@ -362,6 +362,11 @@ class RecurViewModel(
         viewModelScope.launch { preferences.setToolbarSide(side) }
     }
 
+    /** Null goes back to "Auto". Amounts are relabelled, never converted. */
+    fun setCurrencyCode(code: String?) {
+        viewModelScope.launch { preferences.setCurrencyCode(code) }
+    }
+
     /**
      * Applies the reminders switch. [permissionGranted] is the result of the
      * notification permission request the screen made before calling this,

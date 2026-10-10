@@ -50,6 +50,7 @@ class FakePreferences(initial: UserPreferences = UserPreferences()) : Preference
     override suspend fun setRemindersEnabled(enabled: Boolean) = preferences.update { it.copy(remindersEnabled = enabled) }
     override suspend fun setUseWallpaperColors(enabled: Boolean) = preferences.update { it.copy(useWallpaperColors = enabled) }
     override suspend fun setToolbarSide(side: ToolbarSide) = preferences.update { it.copy(toolbarSide = side) }
+    override suspend fun setCurrencyCode(code: String?) = preferences.update { it.copy(currencyCode = code) }
 }
 
 class FakeEnvironment(today: LocalDate, locale: Locale = Locale.forLanguageTag("en-AU")) : EnvironmentSource {

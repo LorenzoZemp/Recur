@@ -1,28 +1,73 @@
 package com.lorenzozemp.recur.domain
 
+import java.math.RoundingMode
+import java.text.DecimalFormat
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
 
 /**
- * Formats amounts in the currency of the person's region.
+ * The currencies Settings offers besides "Auto", each with the short symbol
+ * Recur shows for it.
+ *
+ * Left to itself Android spells out a currency that isn't the region's own
+ * ("USD 15.99" on an Australian phone). The person picked the currency
+ * themselves, so the short symbol is clear enough and fits the widgets.
+ */
+object CurrencyChoices {
+    private val shortSymbols = linkedMapOf(
+        "USD" to "$", "EUR" to "€", "JPY" to "¥", "GBP" to "£", "CNY" to "¥", "AUD" to "$",
+        "CAD" to "$", "CHF" to "CHF", "HKD" to "$", "SGD" to "$", "SEK" to "kr", "KRW" to "₩",
+        "NOK" to "kr", "NZD" to "$", "INR" to "₹", "MXN" to "$", "TWD" to "$", "ZAR" to "R",
+        "BRL" to "R$", "DKK" to "kr", "PLN" to "zł", "THB" to "฿", "IDR" to "Rp", "MYR" to "RM",
+    )
+
+    /** The currency for a saved code, or null for "Auto" and for anything Recur doesn't offer. */
+    fun find(code: String?): Currency? =
+        if (code != null && code in shortSymbols) Currency.getInstance(code) else null
+
+    fun shortSymbol(currency: Currency): String? = shortSymbols[currency.currencyCode]
+
+    /**
+     * The symbol as amounts show it. A currency outside the list can still
+     * turn up here, as the region's own under "Auto".
+     */
+    fun symbol(currency: Currency, locale: Locale): String = shortSymbol(currency) ?: currency.getSymbol(locale)
+
+    /**
+     * One character to stand for a currency where an icon would go. Those
+     * written with letters, like "kr" or "CHF", don't fit, so they get "$".
+     */
+    fun iconSymbol(currency: Currency): String =
+        shortSymbol(currency)?.takeIf { it.length == 1 && !it.single().isLetter() } ?: "$"
+
+    /** Every choice, ordered by its name in the person's language. */
+    fun sortedByName(locale: Locale): List<Currency> {
+        val names = NameOrdering(locale)
+        return shortSymbols.keys.map(Currency::getInstance)
+            .sortedWith { a, b -> names.compareInsensitive(a.getDisplayName(locale), b.getDisplayName(locale)) }
+    }
+}
+
+/**
+ * Formats amounts in the currency chosen in Settings, or the currency of the
+ * person's region when that is left on "Auto".
  *
  * Recur stores plain numbers and never converts between currencies, so the
- * region only decides the symbol and how many decimals to show.
+ * currency only decides the symbol and how many decimals to show. The region
+ * still decides the separators and which side the symbol goes on.
  */
-class MoneyFormatter(private val locale: Locale) {
-    val currency: Currency = currencyFor(locale)
+class MoneyFormatter(private val locale: Locale, chosenCode: String? = null) {
+    private val chosen: Currency? = CurrencyChoices.find(chosenCode)
 
-    private val format: NumberFormat = NumberFormat.getCurrencyInstance(locale).also { it.currency = currency }
+    val currency: Currency = chosen ?: currencyFor(locale)
+
+    private val format: NumberFormat = currencyFormat(currency.defaultFractionDigits)
 
     fun format(amount: Double): String = format.format(amount)
 
     // Rounded to the nearest whole unit, for places too narrow for cents.
-    private val wholeFormat: NumberFormat = NumberFormat.getCurrencyInstance(locale).also {
-        it.currency = currency
-        it.maximumFractionDigits = 0
-        it.roundingMode = java.math.RoundingMode.HALF_UP
-    }
+    private val wholeFormat: NumberFormat = currencyFormat(0).also { it.roundingMode = RoundingMode.HALF_UP }
 
     /** "$87" for 87.41, "$88" for 87.5. */
     fun formatWhole(amount: Double): String = wholeFormat.format(amount)
@@ -30,6 +75,20 @@ class MoneyFormatter(private val locale: Locale) {
     /** A zero price as this region types it, used as the price field's hint. */
     val pricePlaceholder: String
         get() = SubscriptionDraft.pricePlaceholder(locale, currency.defaultFractionDigits)
+
+    private fun currencyFormat(fractionDigits: Int): NumberFormat {
+        val format = NumberFormat.getCurrencyInstance(locale)
+        format.currency = currency
+        // Set by hand: the region's own format keeps its decimals when the
+        // currency changes, and yen on an Australian phone must not show cents.
+        format.minimumFractionDigits = fractionDigits
+        format.maximumFractionDigits = fractionDigits
+        val symbol = chosen?.let(CurrencyChoices::shortSymbol)
+        if (symbol != null && format is DecimalFormat) {
+            format.decimalFormatSymbols = format.decimalFormatSymbols.apply { currencySymbol = symbol }
+        }
+        return format
+    }
 
     companion object {
         /** Falls back to Australian dollars when the locale has no region, such as plain "en". */

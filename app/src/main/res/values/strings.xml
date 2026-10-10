@@ -86,6 +86,8 @@
     <string name="sort_price_ascending">Cost: low to high</string>
     <string name="sort_name_ascending">Name: A to Z</string>
     <string name="sort_name_descending">Name: Z to A</string>
+    <string name="settings_currency">Currency</string>
+    <string name="currency_auto">Auto</string>
     <string name="settings_appearance">Appearance</string>
     <string name="appearance_system">System</string>
     <string name="appearance_light">Light</string>

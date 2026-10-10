@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.lorenzozemp.recur.domain.CurrencyChoices
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -42,6 +43,8 @@ data class UserPreferences(
     val useWallpaperColors: Boolean = false,
     /** Only used on wide screens; phones keep the toolbar centred. */
     val toolbarSide: ToolbarSide = ToolbarSide.Right,
+    /** Null means "Auto": the currency of the phone's region. */
+    val currencyCode: String? = null,
 )
 
 interface PreferencesStore {
@@ -51,6 +54,7 @@ interface PreferencesStore {
     suspend fun setRemindersEnabled(enabled: Boolean)
     suspend fun setUseWallpaperColors(enabled: Boolean)
     suspend fun setToolbarSide(side: ToolbarSide)
+    suspend fun setCurrencyCode(code: String?)
 }
 
 private val Context.recurDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -65,6 +69,8 @@ class DataStorePreferencesStore(private val dataStore: DataStore<Preferences>) :
             remindersEnabled = stored[Keys.remindersEnabled] ?: false,
             useWallpaperColors = stored[Keys.useWallpaperColors] ?: false,
             toolbarSide = ToolbarSide.fromStorageKey(stored[Keys.toolbarSide]),
+            // A code Recur no longer offers reads as Auto rather than failing.
+            currencyCode = CurrencyChoices.find(stored[Keys.currencyCode])?.currencyCode,
         )
     }
 
@@ -88,6 +94,10 @@ class DataStorePreferencesStore(private val dataStore: DataStore<Preferences>) :
         dataStore.edit { it[Keys.toolbarSide] = side.storageKey }
     }
 
+    override suspend fun setCurrencyCode(code: String?) {
+        dataStore.edit { if (code == null) it.remove(Keys.currencyCode) else it[Keys.currencyCode] = code }
+    }
+
     // These names are the stored format; renaming one would reset that setting.
     private object Keys {
         val appearance = stringPreferencesKey("appearance")
@@ -95,5 +105,6 @@ class DataStorePreferencesStore(private val dataStore: DataStore<Preferences>) :
         val remindersEnabled = booleanPreferencesKey("renewalRemindersEnabled")
         val useWallpaperColors = booleanPreferencesKey("useWallpaperColors")
         val toolbarSide = stringPreferencesKey("toolbarSide")
+        val currencyCode = stringPreferencesKey("currencyCode")
     }
 }
