@@ -466,8 +466,6 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 onDismissRequest = viewModel::dismissSheet,
                 sheetState = rememberFullHeightSheetState(),
                 containerColor = colors.surfaceContainerLow,
-                // Like the editor, it has its own Close button, so the handle is left off.
-                showHandle = false,
             ) {
                 DetailSheetContent(
                     subscription = sheet.subscription,
@@ -531,6 +529,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                     onDismissRequest = { isPickingEmoji = false },
                     sheetState = pickerState,
                     containerColor = colors.surfaceContainerLow,
+                    underNavigationBar = true,
                 ) {
                     EmojiPickerContent(
                         selection = editor.draft.emoji,

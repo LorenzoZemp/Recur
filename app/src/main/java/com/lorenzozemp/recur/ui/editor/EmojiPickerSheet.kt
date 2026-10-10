@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -136,11 +139,13 @@ fun EmojiPickerContent(
         }
 
         val glyphSize = with(LocalDensity.current) { 28.dp.toSp() }
+        // The grid scrolls behind the gesture bar; this lets the last row clear it.
+        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LazyVerticalGrid(
             columns = GridCells.Fixed(PICKER_COLUMNS),
             state = grid,
             contentPadding = PaddingValues(
-                start = RecurDimens.space4, end = RecurDimens.space4, bottom = RecurDimens.space8,
+                start = RecurDimens.space4, end = RecurDimens.space4, bottom = navigationBar + RecurDimens.space8,
             ),
             verticalArrangement = Arrangement.spacedBy(RecurDimens.space2),
         ) {
