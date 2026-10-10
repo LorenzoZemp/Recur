@@ -44,8 +44,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.LaunchedEffect
@@ -407,7 +405,7 @@ private fun UndoSnackbar(state: RecurUiState, snackbars: SnackbarHostState, view
 }
 
 /**
- * A bottom sheet with the app's corners and, unless [showHandle] is off, its drag handle.
+ * A bottom sheet with the app's corners and drag handle.
  *
  * With [underNavigationBar] the content runs down behind the gesture bar
  * instead of stopping above it, so a scrolling list isn't cut off short of
@@ -419,7 +417,6 @@ internal fun PaperSheet(
     onDismissRequest: () -> Unit,
     sheetState: androidx.compose.material3.SheetState,
     containerColor: Color,
-    showHandle: Boolean = true,
     underNavigationBar: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -437,14 +434,10 @@ internal fun PaperSheet(
             if (underNavigationBar) insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else insets
         },
     ) {
-        if (showHandle) {
-            BottomSheetDefaults.DragHandle(
-                modifier = Modifier.align(Alignment.CenterHorizontally).clearAndSetSemantics { },
-                color = MaterialTheme.colorScheme.outline,
-            )
-        } else {
-            Spacer(Modifier.height(RecurDimens.space3))
-        }
+        BottomSheetDefaults.DragHandle(
+            modifier = Modifier.align(Alignment.CenterHorizontally).clearAndSetSemantics { },
+            color = MaterialTheme.colorScheme.outline,
+        )
         content()
     }
 }
@@ -495,8 +488,6 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 },
                 // The editor is a full screen of paper, so it uses the paper colour, not the card colour.
                 containerColor = colors.surface,
-                // It closes with its own Close button, and a handle invites a swipe it may refuse.
-                showHandle = false,
             ) {
                 EditorSheetContent(
                     editor = editor,
