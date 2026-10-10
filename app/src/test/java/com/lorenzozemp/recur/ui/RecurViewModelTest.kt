@@ -7,6 +7,7 @@ import com.lorenzozemp.recur.domain.SubscriptionDraftError
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
 import com.lorenzozemp.recur.domain.date
 import com.lorenzozemp.recur.domain.testSubscription
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -84,6 +85,21 @@ class RecurViewModelTest {
         assertEquals(SubscriptionDraftError.InvalidPrice, validation.priceError)
         assertTrue(repository.subscriptions.value.isEmpty())
         assertEquals(listOf(RecurFeedback.Reject), feedback)
+    }
+
+    @Test fun aPriceOverTheDollarLimitSavesOnceTheCurrencyAllowsIt() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.addValid(name = "Streaming", price = "17000")
+        assertEquals(SubscriptionDraftError.PriceOutOfRange, viewModel.editor().draft.validation(
+            viewModel.state.value.environment.locale, viewModel.state.value.money.maxPrice,
+        ).priceError)
+        assertTrue(repository.subscriptions.value.isEmpty())
+
+        viewModel.setCurrencyCode("KRW")
+        viewModel.saveEditor()
+
+        assertEquals(17_000.0, repository.subscriptions.value.single().price, 0.0)
     }
 
     @Test fun aFailedSaveKeepsTheDraftAndReportsTheProblem() = runTest {
@@ -308,6 +324,23 @@ class RecurViewModelTest {
         assertTrue(viewModel.state.value.reminders.isOn)
         assertFalse(viewModel.state.value.reminders.isChanging)
         assertEquals(RecordingReminders.Call(emptyList(), true), reminders.calls.last())
+    }
+
+    @Test fun turningRemindersOnAsTheAppReturnsToTheFrontLeavesTheAlarmSet() = runTest {
+        // Android's permission prompt closes and the app comes back to the front
+        // in the same moment, so the switch and the "back in front" check overlap.
+        // Holding each database read back lets the two interleave as they do on a phone.
+        val heldReads = mutableListOf<CompletableDeferred<Unit>>()
+        repository.beforeRead = { CompletableDeferred<Unit>().also { heldReads += it }.await() }
+        val viewModel = viewModel()
+
+        viewModel.setRemindersEnabled(true)
+        viewModel.onForeground()
+        repository.beforeRead = null
+        heldReads.toList().forEach { it.complete(Unit) }
+
+        assertTrue(preferences.preferences.value.remindersEnabled)
+        assertTrue(reminders.calls.last().enabled)
     }
 
     @Test fun aRefusedPermissionSettlesTheSwitchBackToOff() = runTest {

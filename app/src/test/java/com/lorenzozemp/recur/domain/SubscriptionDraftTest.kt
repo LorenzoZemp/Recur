@@ -33,6 +33,17 @@ class SubscriptionDraftTest {
         }
     }
 
+    @Test fun thePriceLimitIsTheOneForTheCurrencyInUse() {
+        val streamingInWon = validDraft().copy(priceText = "17000")
+        assertEquals(SubscriptionDraftError.PriceOutOfRange, streamingInWon.validation(locale).priceError)
+        assertNull(streamingInWon.validation(locale, maxPrice = 9_999_999.0).priceError)
+        assertEquals(17_000.0, streamingInWon.validated(locale, maxPrice = 9_999_999.0)?.price)
+        assertEquals(
+            SubscriptionDraftError.PriceOutOfRange,
+            validDraft().copy(priceText = "10000000").validation(locale, maxPrice = 9_999_999.0).priceError,
+        )
+    }
+
     @Test fun localeDecimalSeparators() {
         val validated = validDraft().copy(priceText = "12,50").validated(Locale.FRANCE)
         assertEquals(12.5, validated?.price)

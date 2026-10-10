@@ -17,14 +17,17 @@ import com.lorenzozemp.recur.widget.RecurWidgets
 import com.lorenzozemp.recur.data.PreferencesStore
 import com.lorenzozemp.recur.data.SubscriptionRepository
 import com.lorenzozemp.recur.domain.DueReminder
-import com.lorenzozemp.recur.domain.RenewalReminderTiming
 import com.lorenzozemp.recur.domain.Subscription
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Sets Recur's wake-up with the system's inexact alarms, which need no
@@ -99,7 +102,7 @@ class SystemReminderNotifier(private val context: Context) : ReminderNotifier {
             .setSmallIcon(R.drawable.ic_stat_recur)
             .setColor(context.getColor(R.color.recur_olive))
             .setContentTitle(reminder.name)
-            .setContentText(context.getString(reminder.timing.bodyRes))
+            .setContentText(body(reminder))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(open)
             .setAutoCancel(true)
@@ -114,12 +117,16 @@ class SystemReminderNotifier(private val context: Context) : ReminderNotifier {
 
     override fun clearAll() = manager.cancelAll()
 
-    private val RenewalReminderTiming.bodyRes: Int
-        get() = when (this) {
-            RenewalReminderTiming.Off, RenewalReminderTiming.PaymentDay -> R.string.reminder_body_today
-            RenewalReminderTiming.OneDayBefore -> R.string.reminder_body_tomorrow
-            RenewalReminderTiming.ThreeDaysBefore -> R.string.reminder_body_three_days
-            RenewalReminderTiming.OneWeekBefore -> R.string.reminder_body_week
+    /**
+     * Counted from the day the reminder is shown, not from its schedule. An
+     * inexact alarm or a phone that was switched off can deliver "1 day before"
+     * on the payment day itself, and it should then say "today".
+     */
+    private fun body(reminder: DueReminder): String =
+        when (val days = ChronoUnit.DAYS.between(LocalDate.now(), reminder.paymentDate).toInt()) {
+            0 -> context.getString(R.string.reminder_body_today)
+            1 -> context.getString(R.string.reminder_body_tomorrow)
+            else -> context.resources.getQuantityString(R.plurals.reminder_body_in_days, days, days)
         }
 
     private companion object {
@@ -163,13 +170,18 @@ class AlarmReminderScheduler(
 ) : ReminderScheduling {
     override fun canPostReminders(): Boolean = engine.canPostReminders()
 
+    // The app and the alarm receivers can both ask at once. Taking turns means
+    // a receiver always plans from the data as it is when its turn comes, and
+    // never sets the alarm from a list that was read before a newer save.
+    private val turn = Mutex()
+
     override suspend fun reconcile(subscriptions: List<Subscription>, enabled: Boolean) =
-        engine.sync(subscriptions, enabled)
+        turn.withLock { engine.sync(subscriptions, enabled) }
 
     override fun clearDelivered() = engine.clearDelivered()
 
     /** For the receivers, which have no view model to hand them the current data. */
-    suspend fun syncFromStorage() {
+    suspend fun syncFromStorage() = turn.withLock {
         engine.sync(repository.all(), preferences.preferences.first().remindersEnabled)
     }
 }

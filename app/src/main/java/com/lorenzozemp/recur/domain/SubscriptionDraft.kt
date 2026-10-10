@@ -24,8 +24,11 @@ data class SubscriptionDraft(
     val trimmedName: String get() = name.trim()
     val trimmedEmoji: String get() = emoji.trim()
 
-    /** Checks every field at once so the form can show all its messages together. */
-    fun validation(locale: Locale): Validation {
+    /**
+     * Checks every field at once so the form can show all its messages together.
+     * [maxPrice] depends on the currency in use; see [CurrencyChoices.maxPrice].
+     */
+    fun validation(locale: Locale, maxPrice: Double = CurrencyChoices.STANDARD_MAX_PRICE): Validation {
         val nameError = when {
             trimmedName.isEmpty() -> SubscriptionDraftError.NameRequired
             graphemeCount(trimmedName) > MAX_NAME_LENGTH -> SubscriptionDraftError.NameTooLong
@@ -34,7 +37,7 @@ data class SubscriptionDraft(
         val price = parsePrice(priceText, locale)
         val priceError = when {
             price == null -> SubscriptionDraftError.InvalidPrice
-            price !in 0.0..MAX_PRICE -> SubscriptionDraftError.PriceOutOfRange
+            price !in 0.0..maxPrice -> SubscriptionDraftError.PriceOutOfRange
             else -> null
         }
         val emojiError = if (isSingleEmoji(trimmedEmoji)) null else SubscriptionDraftError.InvalidEmoji
@@ -47,8 +50,8 @@ data class SubscriptionDraft(
     }
 
     /** The values that are safe to save, or null while any field is invalid. */
-    fun validated(locale: Locale): ValidatedSubscriptionDraft? {
-        val validation = validation(locale)
+    fun validated(locale: Locale, maxPrice: Double = CurrencyChoices.STANDARD_MAX_PRICE): ValidatedSubscriptionDraft? {
+        val validation = validation(locale, maxPrice)
         if (!validation.isValid) return null
         return ValidatedSubscriptionDraft(
             name = trimmedName,
@@ -74,7 +77,6 @@ data class SubscriptionDraft(
 
     companion object {
         const val MAX_NAME_LENGTH = 26
-        const val MAX_PRICE = 9_999.0
 
         /** A draft for editing [subscription], with the price shown the way this locale writes it. */
         fun from(subscription: Subscription, locale: Locale) = SubscriptionDraft(

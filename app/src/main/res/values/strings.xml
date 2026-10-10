@@ -162,8 +162,10 @@
     <string name="reminder_channel_description">A heads-up before each subscription renews</string>
     <string name="reminder_body_today">Payment is due today</string>
     <string name="reminder_body_tomorrow">Payment is due tomorrow</string>
-    <string name="reminder_body_three_days">Payment is due in 3 days</string>
-    <string name="reminder_body_week">Payment is due in 7 days</string>
+    <plurals name="reminder_body_in_days">
+        <item quantity="one">Payment is due in %d day</item>
+        <item quantity="other">Payment is due in %d days</item>
+    </plurals>
 
     <!-- Detail sheet -->
     <string name="detail_started">Started</string>

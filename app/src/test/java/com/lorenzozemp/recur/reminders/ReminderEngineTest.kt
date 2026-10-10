@@ -75,6 +75,36 @@ class ReminderEngineTest {
         assertEquals(1, notifier.posted.size)
     }
 
+    @Test fun twoAlarmsArrivingAtTheSameInstantShowTheReminderOnce() {
+        // The two alarms are usually delivered together, and each is handled on
+        // its own background thread. A slow notifier keeps the first one busy
+        // for long enough that the second would overlap it.
+        val posted = java.util.concurrent.atomic.AtomicInteger()
+        val slowNotifier = object : ReminderNotifier {
+            override fun canPost() = true
+            override fun post(reminder: DueReminder) {
+                posted.incrementAndGet()
+                Thread.sleep(150)
+            }
+            override fun clearAll() = Unit
+        }
+        val engine = ReminderEngine(alarms, slowNotifier, store, now = { now }, zone = { zone })
+        engine.sync(listOf(spotify), enabled = true)
+        now = at(2026, 10, 8, 9, 4)
+
+        val start = java.util.concurrent.CountDownLatch(1)
+        val threads = List(2) {
+            Thread {
+                start.await()
+                engine.sync(listOf(spotify), enabled = true)
+            }.apply { start() }
+        }
+        start.countDown()
+        threads.forEach { it.join() }
+
+        assertEquals(1, posted.get())
+    }
+
     @Test fun savingASubscriptionNeverAnnouncesAReminderWhoseTimeHasPassed() {
         engine.sync(listOf(netflix), enabled = true)
 

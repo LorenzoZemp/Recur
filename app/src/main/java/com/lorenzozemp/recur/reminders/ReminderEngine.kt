@@ -52,6 +52,10 @@ class ReminderEngine(
 
     fun clearDelivered() = notifier.clearAll()
 
+    // One at a time. The two alarms usually arrive together and each is handled
+    // on its own background thread; if both read the saved state before either
+    // updated it, the same reminder would be shown, and heard, twice.
+    @Synchronized
     fun sync(subscriptions: List<Subscription>, enabled: Boolean) {
         if (!enabled || !notifier.canPost()) {
             alarms.cancel()

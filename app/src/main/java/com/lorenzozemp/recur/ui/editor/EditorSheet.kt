@@ -86,6 +86,7 @@ import com.lorenzozemp.recur.ui.paper.ValidationMessage
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 import com.lorenzozemp.recur.ui.titleRes
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -118,7 +119,7 @@ fun EditorSheetContent(
     val locale = state.environment.locale
     val dates = remember(locale) { DateFormats(locale) }
     val draft = editor.draft
-    val validation = draft.validation(locale)
+    val validation = draft.validation(locale, state.money.maxPrice)
     val focus = LocalFocusManager.current
     val quiet = remember { MutableInteractionSource() }
 
@@ -171,7 +172,7 @@ fun EditorSheetContent(
                     onClickLabel = stringResource(R.string.editor_change_icon),
                 )
             }
-            ErrorFor(validation.emojiError, editor.showErrors)
+            ErrorFor(validation.emojiError, editor.showErrors, state)
 
             SegmentRow(SegmentPosition.Only) {
                 Text(stringResource(R.string.editor_name), style = RecurType.titleMedium)
@@ -188,7 +189,7 @@ fun EditorSheetContent(
                     modifier = Modifier.weight(1f),
                 )
             }
-            ErrorFor(validation.nameError, editor.showErrors)
+            ErrorFor(validation.nameError, editor.showErrors, state)
 
             GroupLabel(stringResource(R.string.editor_billing_details), Modifier.padding(top = RecurDimens.space7))
             SegmentGroup {
@@ -221,7 +222,7 @@ fun EditorSheetContent(
                     )
                 }
             }
-            ErrorFor(validation.priceError, editor.showErrors)
+            ErrorFor(validation.priceError, editor.showErrors, state)
 
             GroupLabel(stringResource(R.string.editor_reminder), Modifier.padding(top = RecurDimens.space7))
             ReminderGroup(draft, state.preferences.remindersEnabled, dates, actions)
@@ -251,11 +252,15 @@ fun EditorSheetContent(
 }
 
 @Composable
-private fun ErrorFor(error: SubscriptionDraftError?, show: Boolean) {
+private fun ErrorFor(error: SubscriptionDraftError?, show: Boolean, state: RecurUiState) {
     if (error == null || !show) return
     val text = when (error) {
         SubscriptionDraftError.NameTooLong -> stringResource(error.messageRes, SubscriptionDraft.MAX_NAME_LENGTH)
-        SubscriptionDraftError.PriceOutOfRange -> stringResource(error.messageRes, "9,999")
+        // The limit depends on the currency, and is written the way the region groups its digits.
+        SubscriptionDraftError.PriceOutOfRange -> stringResource(
+            error.messageRes,
+            NumberFormat.getIntegerInstance(state.environment.locale).format(state.money.maxPrice),
+        )
         else -> stringResource(error.messageRes)
     }
     ValidationMessage(text)

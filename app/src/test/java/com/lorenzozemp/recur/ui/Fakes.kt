@@ -22,8 +22,13 @@ import java.util.UUID
 class FakeRepository(initial: List<Subscription> = emptyList()) : SubscriptionRepository {
     override val subscriptions = MutableStateFlow(initial)
     var failNextWrite = false
+    /** Runs before each one-off read, so a test can hold a read back and let other work overtake it. */
+    var beforeRead: (suspend () -> Unit)? = null
 
-    override suspend fun all() = subscriptions.value
+    override suspend fun all(): List<Subscription> {
+        beforeRead?.invoke()
+        return subscriptions.value
+    }
 
     override suspend fun save(subscription: Subscription) {
         failIfAsked()

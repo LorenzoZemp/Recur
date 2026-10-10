@@ -29,6 +29,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -503,22 +504,35 @@ private fun MonthTotals(
     if (sideBySide) {
         Row(modifier.fillMaxWidth().then(semantics), horizontalArrangement = Arrangement.SpaceBetween) {
             Total(stringResource(R.string.calendar_this_month), count, Alignment.Start)
-            Total(stringResource(R.string.calendar_scheduled), monthTotal, Alignment.End)
+            Total(stringResource(R.string.calendar_scheduled), monthTotal, Alignment.End, isAmount = true)
         }
     } else {
         Column(modifier.then(semantics), verticalArrangement = Arrangement.spacedBy(RecurDimens.space4)) {
             Total(stringResource(R.string.calendar_this_month), count, Alignment.Start)
-            Total(stringResource(R.string.calendar_scheduled), monthTotal, Alignment.Start)
+            Total(stringResource(R.string.calendar_scheduled), monthTotal, Alignment.Start, isAmount = true)
         }
     }
 }
 
 @Composable
-private fun Total(label: String, value: String, alignment: Alignment.Horizontal) {
+private fun Total(label: String, value: String, alignment: Alignment.Horizontal, isAmount: Boolean = false) {
     Column(horizontalAlignment = alignment) {
         Text(label, style = RecurType.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // Two lines allowed: at large text sizes "9 payments" wraps rather than losing its noun.
-        Text(value, style = RecurType.headlineSmallEmphasized, maxLines = 2)
+        if (isAmount) {
+            // An amount must never break in the middle of its digits. A long one,
+            // such as a month of rupiah, gets smaller until it fits on one line.
+            val style = RecurType.headlineSmallEmphasized
+            Text(
+                value,
+                style = style,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
+            )
+        } else {
+            // Two lines allowed: at large text sizes "9 payments" wraps rather than losing its noun.
+            Text(value, style = RecurType.headlineSmallEmphasized, maxLines = 2)
+        }
     }
 }
 

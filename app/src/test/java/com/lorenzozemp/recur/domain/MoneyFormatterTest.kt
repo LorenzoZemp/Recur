@@ -2,6 +2,7 @@ package com.lorenzozemp.recur.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
@@ -29,6 +30,25 @@ class MoneyFormatterTest {
         assertEquals("15,99\u00A0฿", MoneyFormatter(Locale.GERMANY, "THB").format(15.99))
         // A yen region showing dollars gains the cents its own currency lacks.
         assertEquals("$15.99", MoneyFormatter(Locale.JAPAN, "USD").format(15.99))
+    }
+
+    @Test fun thePriceLimitGrowsOnlyForCurrenciesWithSmallUnits() {
+        fun limit(code: String) = CurrencyChoices.maxPrice(java.util.Currency.getInstance(code))
+        // A unit worth about a dollar keeps the original limit.
+        for (code in listOf("USD", "AUD", "EUR", "GBP", "CHF", "CAD", "NZD", "SGD")) assertEquals(code, 9_999.0, limit(code), 0.0)
+        assertEquals(99_999.0, limit("SEK"), 0.0)
+        assertEquals(999_999.0, limit("JPY"), 0.0)
+        assertEquals(9_999_999.0, limit("KRW"), 0.0)
+        assertEquals(99_999_999.0, limit("IDR"), 0.0)
+        // Every currency in the picker has a limit of at least the original.
+        for (currency in CurrencyChoices.sortedByName(australia)) assertTrue(currency.currencyCode, CurrencyChoices.maxPrice(currency) >= 9_999.0)
+    }
+
+    @Test fun aRegionalCurrencyRecurDoesNotOfferIsNeverBlockedByALowLimit() {
+        // Vietnamese dong only turns up under "Auto"; a coffee subscription there costs tens of thousands.
+        val vietnam = MoneyFormatter(Locale.forLanguageTag("vi-VN"))
+        assertEquals("VND", vietnam.currency.currencyCode)
+        assertEquals(99_999_999.0, vietnam.maxPrice, 0.0)
     }
 
     @Test fun aCodeRecurDoesNotOfferReadsAsAuto() {

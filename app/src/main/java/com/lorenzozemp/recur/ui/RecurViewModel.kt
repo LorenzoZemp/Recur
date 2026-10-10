@@ -80,8 +80,9 @@ class RecurViewModel(
     /** Haptic moments. Collected at the app root so a closing sheet can't cancel them. */
     val feedback: SharedFlow<RecurFeedback> = feedbackEvents.asSharedFlow()
 
-    // Reminder work runs one at a time, so an older reconcile can never finish
-    // after a newer one and leave a stale alarm behind.
+    // Reminder work runs one at a time, and each turn reads the setting and the
+    // subscriptions after it starts. Otherwise a turn that read "off" just
+    // before the switch was turned on could run last and cancel the new alarm.
     private val reminderMutex = Mutex()
     private var reminderToggleRevision = 0
 
@@ -244,7 +245,7 @@ class RecurViewModel(
     fun saveEditor() {
         val editor = (session.value.sheet as? SheetRoute.Editor)?.editor ?: return
         if (editor.isSaving) return
-        val validated = editor.draft.validated(state.value.environment.locale)
+        val validated = editor.draft.validated(state.value.environment.locale, state.value.money.maxPrice)
         if (validated == null) {
             updateEditor { it.copy(showErrors = true) }
             feedbackEvents.tryEmit(RecurFeedback.Reject)
@@ -381,8 +382,11 @@ class RecurViewModel(
         viewModelScope.launch {
             val allowed = !enabled || (permissionGranted && reminders.canPostReminders())
             val result = runCatching {
-                val all = repository.all()
-                reminderMutex.withLock { reminders.reconcile(all, enabled && allowed) }
+                reminderMutex.withLock {
+                    reminders.reconcile(repository.all(), enabled && allowed)
+                    // Stored in the same turn as the alarm, so the two always agree.
+                    preferences.setRemindersEnabled(enabled && allowed)
+                }
             }
             // A newer tap on the switch owns the outcome now.
             if (revision != reminderToggleRevision) return@launch
@@ -391,7 +395,6 @@ class RecurViewModel(
                 // Only system settings can fix a refusal Android won't ask about
                 // again, or a channel muted while the permission is granted.
                 enabled && !allowed -> session.update { it.copy(offerSystemSettings = !canAskAgain || permissionGranted) }
-                else -> preferences.setRemindersEnabled(enabled)
             }
             session.update { it.copy(pendingReminderIntent = null) }
         }
@@ -410,9 +413,10 @@ class RecurViewModel(
 
     private suspend fun reconcileReminders() {
         runCatching {
-            val enabled = preferences.preferences.first().remindersEnabled
-            val all = repository.all()
-            reminderMutex.withLock { reminders.reconcile(all, enabled && reminders.canPostReminders()) }
+            reminderMutex.withLock {
+                val enabled = preferences.preferences.first().remindersEnabled
+                reminders.reconcile(repository.all(), enabled && reminders.canPostReminders())
+            }
         }.onFailure { reportIssue(RecurIssue.ReminderFailed) }
     }
 

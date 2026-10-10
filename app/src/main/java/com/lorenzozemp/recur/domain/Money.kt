@@ -22,6 +22,31 @@ object CurrencyChoices {
         "BRL" to "R$", "DKK" to "kr", "PLN" to "zł", "THB" to "฿", "IDR" to "Rp", "MYR" to "RM",
     )
 
+    // The most a single payment can be. One limit can't suit every currency:
+    // 9,999 is plenty in dollars, but an ordinary streaming plan is 17,000 won
+    // or 54,000 rupiah. Each step is ten times the last, picked so the limit is
+    // worth roughly the same everywhere. The other currencies Recur offers keep 9,999.
+    private val higherLimits: Map<String, Double> = buildMap {
+        for (code in listOf("CNY", "HKD", "SEK", "NOK", "DKK", "MXN", "ZAR", "BRL", "PLN", "MYR")) put(code, 99_999.0)
+        for (code in listOf("JPY", "INR", "TWD", "THB")) put(code, 999_999.0)
+        put("KRW", 9_999_999.0)
+        put("IDR", 99_999_999.0)
+    }
+
+    const val STANDARD_MAX_PRICE = 9_999.0
+
+    /**
+     * The highest price the editor accepts in [currency].
+     *
+     * A currency Recur doesn't offer can only be in use as the region's own
+     * under "Auto". Recur can't tell what a unit of it is worth, so it gets
+     * the highest limit instead of one that might block ordinary prices.
+     */
+    fun maxPrice(currency: Currency): Double = when (val code = currency.currencyCode) {
+        !in shortSymbols -> higherLimits.values.max()
+        else -> higherLimits[code] ?: STANDARD_MAX_PRICE
+    }
+
     /** The currency for a saved code, or null for "Auto" and for anything Recur doesn't offer. */
     fun find(code: String?): Currency? =
         if (code != null && code in shortSymbols) Currency.getInstance(code) else null
@@ -71,6 +96,9 @@ class MoneyFormatter(private val locale: Locale, chosenCode: String? = null) {
 
     /** "$87" for 87.41, "$88" for 87.5. */
     fun formatWhole(amount: Double): String = wholeFormat.format(amount)
+
+    /** The highest price the editor accepts in this currency. */
+    val maxPrice: Double get() = CurrencyChoices.maxPrice(currency)
 
     /** A zero price as this region types it, used as the price field's hint. */
     val pricePlaceholder: String

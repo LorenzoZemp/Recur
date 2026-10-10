@@ -55,6 +55,7 @@ import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.ui.emoji.EmojiCategory
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /** Emoji per row in the picker. */
@@ -68,7 +69,8 @@ private val SelectedCircle = 52.dp
  * calls [onPick] straight away; the chips along the top jump to a category.
  *
  * [onJump] runs when a chip is tapped, so the sheet can open fully: at half
- * height the later categories sit below the bottom of the screen.
+ * height the later categories sit below the bottom of the screen. It returns
+ * once the sheet has finished opening.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -76,7 +78,7 @@ fun EmojiPickerContent(
     selection: String,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onJump: () -> Unit = {},
+    onJump: suspend () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -120,8 +122,17 @@ fun EmojiPickerContent(
                     selected = isSelected,
                     onClick = {
                         tapped = index
-                        onJump()
-                        scope.launch { grid.animateScrollToItem(headingIndex[index]) }
+                        scope.launch {
+                            // Open the sheet and scroll together, as one movement.
+                            coroutineScope {
+                                launch { onJump() }
+                                launch { grid.animateScrollToItem(headingIndex[index]) }
+                            }
+                            // The list gets shorter as the sheet reaches full height, so a
+                            // scroll that ended first stops short and leaves the last row
+                            // under the gesture bar. Finish it now the sheet has settled.
+                            grid.animateScrollToItem(headingIndex[index])
+                        }
                     },
                     label = { Text(stringResource(category.titleRes)) },
                     // A filled chip with a tick says "selected" without relying on colour alone.

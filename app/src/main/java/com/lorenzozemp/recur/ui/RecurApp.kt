@@ -497,7 +497,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                         onClose = requestClose,
                         onSave = {
                             // A new subscription lands on Home, where it will appear.
-                            if (editor.isNew && editor.draft.validated(state.environment.locale) != null) onSaved()
+                            if (editor.isNew && editor.draft.validated(state.environment.locale, state.money.maxPrice) != null) onSaved()
                             viewModel.saveEditor()
                         },
                         onDelete = { editor.editingId?.let(viewModel::delete) },
@@ -524,7 +524,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 ) {
                     EmojiPickerContent(
                         selection = editor.draft.emoji,
-                        onJump = { scope.launch { pickerState.expand() } },
+                        onJump = { pickerState.expand() },
                         onPick = { emoji ->
                             viewModel.setDraftEmoji(emoji)
                             // Let the sheet slide away before it is removed.
