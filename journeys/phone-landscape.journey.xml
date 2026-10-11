@@ -8,7 +8,7 @@
    <actions>
      <action>Verify that the toolbar is a horizontal pill centred along the bottom with the label "Home", and the add button at its right end</action>
      <action>Tap the Settings tab in the bottom toolbar</action>
-     <action>Verify that the Preferences group shows "Sort by", "Appearance", "Wallpaper colours" and "Renewal reminders", and that there is no "Toolbar side" row</action>
+     <action>Verify that the Preferences group shows "Sort by", "Appearance", "Wallpaper colours" and "Payment reminders", and that there is no "Toolbar side" row</action>
      <action>Tap the Home tab in the bottom toolbar</action>
      <action>Rotate the device to landscape</action>
      <action>Verify that the toolbar is a vertical pill in the bottom right corner showing four icons with no text labels, and that the add button sits directly below it</action>

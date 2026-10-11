@@ -33,6 +33,7 @@ class CalendarBilling(
         for (subscription in payable) {
             val dates = BillingSchedule.occurrences(
                 subscription.startDate, subscription.frequency, from = monthStart, untilExclusive = nextMonthStart,
+                endDate = subscription.endDate,
             )
             for (date in dates) {
                 paymentsByDay.getOrPut(date) { mutableListOf() } += CalendarPayment(

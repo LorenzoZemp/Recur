@@ -5,12 +5,12 @@
       with everything that was typed.
    </description>
    <actions>
-     <action>Tap the "Add subscription" button</action>
+     <action>Tap the "Add payment" button</action>
      <action>Tap the Name field and type "Half typed"</action>
-     <action>Tap the Price field and type "12.50"</action>
+     <action>Tap the Amount field and type "12.50"</action>
      <action>Press the system Home button, then have Android close the app in the background (adb shell am kill com.lorenzozemp.recur)</action>
      <action>Open Recur again from the Recents screen</action>
-     <action>Verify that the "Add subscription" sheet is open, the Name field reads "Half typed" and the Price field reads "12.50"</action>
+     <action>Verify that the "Add payment" sheet is open, the Name field reads "Half typed" and the Amount field reads "12.50"</action>
      <action>Tap "Save"</action>
      <action>Verify that Home lists a row named "Half typed" showing $12.50</action>
    </actions>

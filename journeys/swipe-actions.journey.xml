@@ -10,7 +10,7 @@
      <action>Tap "Undo"</action>
      <action>Verify that the "Spotify" row is back in the list</action>
      <action>Swipe the "Spotify" row all the way to the right</action>
-     <action>Verify that a sheet titled "Edit subscription" is shown and its Name field reads "Spotify"</action>
+     <action>Verify that a sheet titled "Edit payment" is shown and its Name field reads "Spotify"</action>
      <action>Tap the close button at the top left of the sheet</action>
      <action>Verify that the "Spotify" row is still in the list on Home</action>
    </actions>

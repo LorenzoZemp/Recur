@@ -31,6 +31,7 @@ class WidgetSummaryBuilder(
             // The total stops at the end of this month...
             val count = BillingSchedule.occurrenceCount(
                 subscription.startDate, subscription.frequency, from = today, untilExclusive = nextMonthStart,
+                endDate = subscription.endDate,
             )
             total += count * subscription.price
             paymentCount += count
@@ -38,6 +39,7 @@ class WidgetSummaryBuilder(
             // widget still has something to show once this month is paid.
             payments += BillingSchedule.upcomingOccurrences(
                 subscription.startDate, subscription.frequency, onOrAfter = today, limit = upcomingLimit,
+                endDate = subscription.endDate,
             ).map { date ->
                 WidgetPayment(subscription.id, subscription.name, subscription.emoji, subscription.price, date)
             }

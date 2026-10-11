@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.Subscription
+import com.lorenzozemp.recur.domain.finalPaymentDate
 import com.lorenzozemp.recur.domain.nextPaymentDate
 import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.RecurUiState
@@ -92,7 +93,9 @@ fun DetailSheetContent(
         )
 
         Fact(stringResource(R.string.detail_started), dates.full(subscription.startDate))
-        Fact(stringResource(R.string.detail_next_payment), dates.full(subscription.nextPaymentDate(state.today)))
+        // Once the end date has passed there is no next payment to show.
+        subscription.nextPaymentDate(state.today)?.let { Fact(stringResource(R.string.detail_next_payment), dates.full(it)) }
+        subscription.finalPaymentDate?.let { Fact(stringResource(R.string.detail_final_payment), dates.full(it)) }
         Fact(stringResource(R.string.detail_paid_so_far), state.money.format(state.billing.paidSoFar(subscription.id)))
 
         TextButton(

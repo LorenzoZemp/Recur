@@ -18,4 +18,5 @@ fun testSubscription(
     startDate: LocalDate,
     reminderTiming: RenewalReminderTiming = RenewalReminderTiming.PaymentDay,
     reminderTime: ReminderTime = ReminderTime.Default,
-) = Subscription(id, name, frequency, emoji, price, startDate, reminderTiming, reminderTime)
+    endDate: LocalDate? = null,
+) = Subscription(id, name, frequency, emoji, price, startDate, reminderTiming, reminderTime, endDate)

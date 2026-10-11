@@ -9,13 +9,13 @@
     <string name="main_navigation">Main</string>
 
     <!-- Shared actions -->
-    <string name="action_add_subscription">Add subscription</string>
+    <string name="action_add_subscription">Add payment</string>
     <string name="action_close">Close</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_save">Save</string>
     <string name="action_edit">Edit</string>
     <string name="action_delete">Delete</string>
-    <string name="action_delete_subscription">Delete subscription</string>
+    <string name="action_delete_subscription">Delete payment</string>
     <string name="action_undo">Undo</string>
     <string name="action_ok">OK</string>
 
@@ -28,29 +28,32 @@
     <string name="frequency_yearly">Yearly</string>
 
     <!-- Home -->
-    <string name="home_title">Subscriptions</string>
+    <string name="home_title">Payments</string>
     <!-- %1$s is the last day of this month, such as "31 October". -->
     <string name="home_due_by">Due by %1$s</string>
     <plurals name="scheduled_payments">
         <item quantity="one">%d scheduled payment</item>
         <item quantity="other">%d scheduled payments</item>
     </plurals>
-    <plurals name="subscription_count">
-        <item quantity="one">%d subscription</item>
-        <item quantity="other">%d subscriptions</item>
-    </plurals>
-    <!-- %1$s is a payment count ("6 scheduled payments"), %2$s a subscription count ("6 subscriptions"). -->
-    <string name="home_due_summary">%1$s across %2$s</string>
     <!-- Shown when nothing else is due this month. %1$s name, %2$s price, %3$s date. -->
     <string name="home_next_payment">Next: %1$s · %2$s on %3$s</string>
-    <string name="home_no_paid_renewals">No paid renewals scheduled</string>
-    <string name="home_all_subscriptions">All subscriptions</string>
-    <string name="home_empty">Add a subscription to start tracking recurring payments.</string>
+    <string name="home_no_paid_renewals">No payments scheduled</string>
+    <string name="home_all_subscriptions">All payments</string>
+    <string name="home_empty_title">No recurring payments</string>
+    <string name="home_empty">Add rent, a subscription or a loan to see what is due and when.</string>
     <!-- Frequency and next payment date in a row, such as "Monthly · 8 Oct". -->
     <string name="row_frequency_and_date">%1$s · %2$s</string>
     <!-- TalkBack: frequency, full next payment date, price. -->
     <string name="row_state_description">%1$s, next payment %2$s, %3$s</string>
-    <!-- Snackbar after deleting. %1$s is the subscription name. -->
+    <!-- The collapsible list of payments whose end date has passed. -->
+    <string name="home_ended">Ended</string>
+    <string name="home_ended_show">Show ended payments</string>
+    <string name="home_ended_hide">Hide ended payments</string>
+    <!-- In an ended row, such as "Monthly · Ended 8 Mar". %1$s is the final payment date. -->
+    <string name="row_ended">Ended %1$s</string>
+    <!-- TalkBack: frequency, final payment date, price. -->
+    <string name="row_ended_state_description">%1$s, ended %2$s, %3$s</string>
+    <!-- Snackbar after deleting. %1$s is the name. -->
     <string name="subscription_deleted">%1$s deleted</string>
 
     <!-- Spending -->
@@ -59,14 +62,14 @@
     <!-- %1$s and %2$s are amounts of money. -->
     <string name="spending_month_and_day">%1$s per month · %2$s per day</string>
     <plurals name="spending_across_paid">
-        <item quantity="one">Across %d paid subscription</item>
-        <item quantity="other">Across %d paid subscriptions</item>
+        <item quantity="one">Across %d recurring payment</item>
+        <item quantity="other">Across %d recurring payments</item>
     </plurals>
     <!-- One subscription that hasn't started: its yearly cost, then a short start date. -->
     <string name="spending_upcoming_one">%1$s per year starting %2$s</string>
     <plurals name="spending_upcoming_many">
-        <item quantity="one">%1$s per year from %2$d upcoming subscription</item>
-        <item quantity="other">%1$s per year from %2$d upcoming subscriptions</item>
+        <item quantity="one">%1$s per year from %2$d starting later</item>
+        <item quantity="other">%1$s per year from %2$d starting later</item>
     </plurals>
     <string name="spending_cost_breakdown">Cost breakdown</string>
     <string name="spending_per_year">%1$s per year</string>
@@ -74,7 +77,7 @@
     <string name="spending_share">%1$s of projected spending</string>
     <string name="spending_starting">Starting %1$s</string>
     <string name="spending_upcoming_spoken">Starting %1$s, %2$s per year, not included in projected spending yet</string>
-    <string name="spending_empty">Paid subscriptions will appear here when they begin.</string>
+    <string name="spending_empty">Recurring payments will appear here when they begin.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -98,33 +101,33 @@
     <string name="settings_toolbar_side_note">On unfolded and tablet screens</string>
     <string name="toolbar_side_left">Left</string>
     <string name="toolbar_side_right">Right</string>
-    <string name="settings_reminders">Renewal reminders</string>
-    <string name="settings_reminders_note">Schedules are set per subscription</string>
+    <string name="settings_reminders">Payment reminders</string>
+    <string name="settings_reminders_note">Set for each recurring payment</string>
     <string name="settings_about">About Recur</string>
     <string name="settings_stored_on_device">Stored on this device</string>
     <string name="settings_no_account">No account, advertising, or analytics</string>
     <!-- %1$s is the version number. -->
-    <string name="settings_signature">Lorenzo Zemp · Recur %1$s\nMade with care in Melbourne</string>
+    <string name="settings_signature">Lorenzo Sae-Phoo Zemp · Recur %1$s\nMade with care in Melbourne</string>
     <string name="notifications_off_title">Notifications are off</string>
-    <string name="notifications_off_message">Allow notifications for Recur in system settings to turn renewal reminders on.</string>
+    <string name="notifications_off_message">Allow notifications for Recur in system settings to turn payment reminders on.</string>
     <string name="notifications_open_settings">Open settings</string>
 
     <!-- Privacy -->
     <string name="privacy_title">Privacy</string>
     <string name="action_back">Back</string>
     <string name="privacy_headline">Your data stays yours</string>
-    <string name="privacy_summary">Recur works without an account and keeps your subscription information on this device.</string>
+    <string name="privacy_summary">Recur works without an account and keeps everything you track on this device.</string>
     <string name="privacy_details">The details</string>
     <string name="privacy_device_title">On this device</string>
-    <string name="privacy_device_body">Subscriptions and preferences are stored on this phone and are never sent to a server.</string>
+    <string name="privacy_device_body">Your recurring payments and preferences are stored on this phone and are never sent to a server.</string>
     <string name="privacy_design_title">Private by design</string>
     <string name="privacy_design_body">Recur has no account system, advertising, or analytics.</string>
     <string name="privacy_reminders_title">Local reminders</string>
-    <string name="privacy_reminders_body">Renewal reminders are scheduled on this phone, and only when you turn them on.</string>
+    <string name="privacy_reminders_body">Payment reminders are scheduled on this phone, and only when you turn them on.</string>
     <string name="privacy_backup_title">Backups</string>
     <string name="privacy_backup_body">Recur is left out of Google cloud backups. Your data moves only when you copy this phone directly to a new one.</string>
     <string name="privacy_delete_title">Deleting data</string>
-    <string name="privacy_delete_body">Swipe a subscription to delete it, or use Delete in its details. Uninstalling Recur removes everything.</string>
+    <string name="privacy_delete_body">Swipe a recurring payment to delete it, or use Delete in its details. Uninstalling Recur removes everything.</string>
 
     <!-- Calendar -->
     <string name="calendar_title">Calendar</string>
@@ -158,8 +161,8 @@
     <string name="calendar_month_summary">Displayed month summary</string>
 
     <!-- Reminder notifications -->
-    <string name="reminder_channel_name">Renewal reminders</string>
-    <string name="reminder_channel_description">A heads-up before each subscription renews</string>
+    <string name="reminder_channel_name">Payment reminders</string>
+    <string name="reminder_channel_description">A heads-up before each payment is due</string>
     <string name="reminder_body_today">Payment is due today</string>
     <string name="reminder_body_tomorrow">Payment is due tomorrow</string>
     <plurals name="reminder_body_in_days">
@@ -170,24 +173,30 @@
     <!-- Detail sheet -->
     <string name="detail_started">Started</string>
     <string name="detail_next_payment">Next payment</string>
+    <string name="detail_final_payment">Final payment</string>
     <string name="detail_paid_so_far">Paid so far</string>
 
     <!-- Editor -->
-    <string name="editor_add_title">Add subscription</string>
-    <string name="editor_edit_title">Edit subscription</string>
+    <string name="editor_add_title">Add payment</string>
+    <string name="editor_edit_title">Edit payment</string>
     <string name="editor_name">Name</string>
-    <string name="editor_billing_details">Billing details</string>
+    <string name="editor_billing_details">Payment details</string>
     <!-- %1$s is a currency code such as AUD. -->
-    <string name="editor_price">Price (%1$s)</string>
+    <string name="editor_price">Amount (%1$s)</string>
     <string name="editor_start_date">Start date</string>
     <string name="editor_frequency">Frequency</string>
+    <string name="editor_end_date">End date</string>
+    <string name="editor_end_date_none">None</string>
+    <string name="editor_end_date_remove">Remove</string>
     <string name="editor_reminder">Reminder</string>
     <string name="editor_remind_me">Remind me</string>
     <string name="editor_reminder_time">Time</string>
-    <string name="editor_reminders_off_note">Turn on renewal reminders in Settings to edit this schedule.</string>
+    <string name="editor_reminders_off_note">Turn on payment reminders in Settings to edit this schedule.</string>
     <string name="editor_next_payment">Next payment</string>
     <!-- %1$s is a full date such as "6 November 2026". -->
     <string name="editor_next_payment_sentence">Your next payment will be %1$s.</string>
+    <string name="editor_final_payment_sentence">Your final payment will be %1$s.</string>
+    <string name="editor_no_payments_left">No payments are left before the end date.</string>
     <!-- TalkBack name for the emoji on the editor. %1$s is the emoji itself. -->
     <string name="editor_icon_description">Icon, %1$s</string>
     <string name="editor_change_icon">Change icon</string>
@@ -195,10 +204,11 @@
     <string name="editor_discard_message">What you have typed will not be saved.</string>
     <string name="editor_discard_confirm">Discard</string>
     <string name="editor_discard_keep">Keep editing</string>
-    <string name="error_name_required">Enter a subscription name.</string>
-    <string name="error_name_too_long">Subscription names can contain up to %1$d characters.</string>
-    <string name="error_invalid_price">Enter a valid price using your region’s decimal separator.</string>
-    <string name="error_price_out_of_range">Enter a price between 0 and %1$s.</string>
+    <string name="error_name_required">Enter a name.</string>
+    <string name="error_name_too_long">Names can contain up to %1$d characters.</string>
+    <string name="error_invalid_price">Enter a valid amount using your region’s decimal separator.</string>
+    <string name="error_price_out_of_range">Enter an amount between 0 and %1$s.</string>
+    <string name="error_end_before_start">Choose an end date on or after the start date.</string>
     <string name="error_invalid_emoji">Choose an emoji.</string>
 
     <!-- Reminder timing -->
@@ -214,7 +224,7 @@
     <!-- Problems -->
     <string name="issue_title">Something went wrong</string>
     <string name="issue_save_failed">Recur could not save that change. Nothing was lost; please try again.</string>
-    <string name="issue_delete_failed">Recur could not delete that subscription. Please try again.</string>
+    <string name="issue_delete_failed">Recur could not delete that payment. Please try again.</string>
     <string name="issue_reminder_failed">Your change was saved, but Recur could not update its reminders.</string>
 
     <!-- Emoji picker categories -->
@@ -309,10 +319,10 @@
     <string name="widget_upcoming">Upcoming</string>
     <string name="widget_nothing_else_due">Nothing else due</string>
     <string name="widget_nothing_due">Nothing due</string>
-    <string name="widget_add_in_recur">Add subscriptions in Recur</string>
+    <string name="widget_add_in_recur">Add payments in Recur</string>
     <string name="widget_no_upcoming">No upcoming payments</string>
     <string name="widget_tomorrow">Tomorrow</string>
-    <string name="widget_add_a_subscription">Add a subscription</string>
+    <string name="widget_add_a_subscription">Add a payment</string>
     <string name="widget_nothing_to_track">Nothing to track yet</string>
     <string name="widget_start_tracking">Start tracking recurring payments</string>
     <!-- Under a large number on the clover widget: "4" then "payments left" then "this month". -->

@@ -27,6 +27,8 @@ data class SubscriptionEntity(
     val startEpochDay: Long,
     val reminderTiming: Int,
     val reminderMinutesAfterMidnight: Int,
+    /** The last day a payment can fall on. Null for a payment with no end. */
+    val endEpochDay: Long? = null,
 ) {
     fun toSubscription() = Subscription(
         id = UUID.fromString(id),
@@ -37,6 +39,7 @@ data class SubscriptionEntity(
         startDate = LocalDate.ofEpochDay(startEpochDay),
         reminderTiming = RenewalReminderTiming.fromStorageValue(reminderTiming),
         reminderTime = ReminderTime.fromMinutesAfterMidnight(reminderMinutesAfterMidnight) ?: ReminderTime.Default,
+        endDate = endEpochDay?.let(LocalDate::ofEpochDay),
     )
 
     companion object {
@@ -49,6 +52,7 @@ data class SubscriptionEntity(
             startEpochDay = subscription.startDate.toEpochDay(),
             reminderTiming = subscription.reminderTiming.storageValue,
             reminderMinutesAfterMidnight = subscription.reminderTime.minutesAfterMidnight,
+            endEpochDay = subscription.endDate?.toEpochDay(),
         )
     }
 }

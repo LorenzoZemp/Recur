@@ -79,4 +79,5 @@ val SubscriptionDraftError.messageRes: Int
         SubscriptionDraftError.InvalidPrice -> R.string.error_invalid_price
         SubscriptionDraftError.PriceOutOfRange -> R.string.error_price_out_of_range
         SubscriptionDraftError.InvalidEmoji -> R.string.error_invalid_emoji
+        SubscriptionDraftError.EndBeforeStart -> R.string.error_end_before_start
     }

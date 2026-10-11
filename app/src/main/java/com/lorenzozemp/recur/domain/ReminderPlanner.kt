@@ -52,7 +52,7 @@ object ReminderPlanner {
         // `daysBefore` later. One extra occurrence covers a reminder earlier today.
         val firstPayment = after.toLocalDate().plusDays(daysBefore.toLong())
         return BillingSchedule
-            .upcomingOccurrences(subscription.startDate, subscription.frequency, firstPayment, limit + 1)
+            .upcomingOccurrences(subscription.startDate, subscription.frequency, firstPayment, limit + 1, subscription.endDate)
             .map { payment ->
                 DueReminder(
                     subscriptionId = subscription.id,

@@ -1,5 +1,6 @@
 package com.lorenzozemp.recur.ui.home
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,11 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -24,11 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -38,12 +44,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.Subscription
+import com.lorenzozemp.recur.domain.finalPaymentDate
 import com.lorenzozemp.recur.domain.nextPaymentDate
 import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.RecurUiState
@@ -57,7 +68,10 @@ import com.lorenzozemp.recur.ui.titleRes
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-/** What is still due this month, then every subscription in the chosen order. */
+/**
+ * What is still due this month, then every payment in the chosen order.
+ * Payments whose end date has passed wait in a section that opens on a tap.
+ */
 @Composable
 fun HomeScreen(
     state: RecurUiState,
@@ -65,19 +79,21 @@ fun HomeScreen(
     onOpen: (UUID) -> Unit,
     onEdit: (UUID) -> Unit,
     onDelete: (UUID) -> Unit,
-    onAdd: () -> Unit,
+    /** Whether the ended payments are open. Kept by the caller so it survives a visit to another tab. */
+    showEnded: Boolean,
+    onShowEndedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (state.isEmpty) {
+        EmptyHome(contentPadding, modifier)
+        return
+    }
     val dates = remember(state.environment.locale) { DateFormats(state.environment.locale) }
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = contentPadding) {
         item(key = "title") { ScreenTitle(stringResource(R.string.home_title), Modifier.gutter()) }
         item(key = "hero") { RemainingMonthHero(state, dates, Modifier.gutter()) }
         item(key = "header") { SectionHeader(stringResource(R.string.home_all_subscriptions), Modifier.gutter()) }
-
-        if (state.isLoaded && state.subscriptions.isEmpty()) {
-            item(key = "empty") { EmptyState(onAdd, Modifier.gutter()) }
-        }
-        items(state.subscriptions, key = { it.id }) { subscription ->
+        val row: @Composable LazyItemScope.(Subscription) -> Unit = { subscription ->
             SwipeableSubscriptionRow(
                 subscription = subscription,
                 state = state,
@@ -89,6 +105,57 @@ fun HomeScreen(
                 modifier = Modifier.animateItem(),
             )
         }
+        items(state.activeSubscriptions, key = { it.id }) { row(it) }
+
+        // The section only exists while something has ended.
+        val ended = state.endedSubscriptions
+        if (ended.isNotEmpty()) {
+            item(key = "ended header") {
+                EndedHeader(ended.size, showEnded, onToggle = { onShowEndedChange(!showEnded) }, Modifier.animateItem())
+            }
+            if (showEnded) items(ended, key = { it.id }) { row(it) }
+        }
+    }
+}
+
+/** The heading that opens and closes the ended payments. It starts closed, so finished things stay out of the way. */
+@Composable
+private fun EndedHeader(count: Int, isOpen: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val turn by animateFloatAsState(if (isOpen) 180f else 0f, label = "ended chevron")
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = RecurDimens.space5)
+            .padding(horizontal = RecurDimens.space3)
+            .clip(RoundedCornerShape(RecurDimens.radiusCell))
+            .clickable(
+                onClickLabel = stringResource(if (isOpen) R.string.home_ended_hide else R.string.home_ended_show),
+                role = Role.Button,
+                onClick = onToggle,
+            )
+            .heightIn(min = RecurDimens.tapMin)
+            .padding(horizontal = RecurDimens.space4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RecurDimens.space3),
+    ) {
+        Text(
+            stringResource(R.string.home_ended),
+            style = RecurType.titleLargeEmphasized,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            count.toString(),
+            style = RecurType.bodyLargeTabular,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painterResource(R.drawable.ic_arrow_drop_down),
+            contentDescription = null,
+            tint = colors.onSurfaceVariant,
+            modifier = Modifier.rotate(turn),
+        )
     }
 }
 
@@ -99,20 +166,17 @@ private fun RemainingMonthHero(state: RecurUiState, dates: DateFormats, modifier
     val summary = state.billing.remainingMonth
     val amount = state.money.format(summary.total)
     val line = if (summary.paymentCount > 0) {
-        stringResource(
-            R.string.home_due_summary,
-            pluralStringResource(R.plurals.scheduled_payments, summary.paymentCount, summary.paymentCount),
-            pluralStringResource(R.plurals.subscription_count, summary.subscriptionCount, summary.subscriptionCount),
-        )
+        pluralStringResource(R.plurals.scheduled_payments, summary.paymentCount, summary.paymentCount)
     } else {
         // Nothing left this month, so point at the next thing that will charge.
         val next = state.billing.nextPaidSubscriptionId?.let(state::subscription)
+        val nextDate = next?.nextPaymentDate(state.today)
         when {
-            next != null -> stringResource(
+            next != null && nextDate != null -> stringResource(
                 R.string.home_next_payment,
                 next.name,
                 state.money.format(next.price),
-                dates.dayMonthWide(next.nextPaymentDate(state.today)),
+                dates.dayMonthWide(nextDate),
             )
             state.subscriptions.isEmpty() -> null
             else -> stringResource(R.string.home_no_paid_renewals)
@@ -126,20 +190,40 @@ private fun RemainingMonthHero(state: RecurUiState, dates: DateFormats, modifier
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * Home with nothing added yet: just the title and a quiet prompt. The add
+ * button in the toolbar is the one way in, so there is no second button here.
+ */
 @Composable
-private fun EmptyState(onAdd: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(vertical = RecurDimens.space7),
-        verticalArrangement = Arrangement.spacedBy(RecurDimens.space5),
-    ) {
-        Text(
-            stringResource(R.string.home_empty),
-            style = RecurType.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Button(onClick = onAdd) {
-            Text(stringResource(R.string.action_add_subscription))
+private fun EmptyHome(contentPadding: PaddingValues, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = modifier.fillMaxSize().padding(contentPadding).gutter()) {
+        ScreenTitle(stringResource(R.string.home_title))
+        Column(
+            // Scrolls only when the screen is too short to fit it, such as a phone on its side.
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_add_circle_filled),
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(56.dp),
+            )
+            Text(
+                stringResource(R.string.home_empty_title),
+                style = RecurType.titleLargeEmphasized,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = RecurDimens.space5, bottom = RecurDimens.space2),
+            )
+            Text(
+                stringResource(R.string.home_empty),
+                style = RecurType.bodyLarge,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp),
+            )
         }
     }
 }
@@ -225,7 +309,7 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue) {
     }
 }
 
-/** One subscription: emoji, name, "Monthly · 8 Oct", and the price. */
+/** One payment: emoji, name, "Monthly · 8 Oct" (or "Monthly · Ended 8 Mar"), and the price. */
 @Composable
 private fun SubscriptionRow(
     subscription: Subscription,
@@ -238,8 +322,19 @@ private fun SubscriptionRow(
     val colors = MaterialTheme.colorScheme
     val frequency = stringResource(subscription.frequency.titleRes)
     val nextPayment = subscription.nextPaymentDate(state.today)
+    // With no payment left, the row says when the last one was instead.
+    val lastPayment = subscription.finalPaymentDate ?: subscription.startDate
     val price = state.money.format(subscription.price)
-    val spoken = stringResource(R.string.row_state_description, frequency, dates.full(nextPayment), price)
+    val spoken = if (nextPayment != null) {
+        stringResource(R.string.row_state_description, frequency, dates.full(nextPayment), price)
+    } else {
+        stringResource(R.string.row_ended_state_description, frequency, dates.full(lastPayment), price)
+    }
+    val whenText = if (nextPayment != null) {
+        dates.dayMonthShort(nextPayment)
+    } else {
+        stringResource(R.string.row_ended, dates.dayMonthShort(lastPayment))
+    }
     val editLabel = stringResource(R.string.action_edit)
     val deleteLabel = stringResource(R.string.action_delete)
     // At large text sizes the name, date and price squeeze each other, so the
@@ -271,7 +366,7 @@ private fun SubscriptionRow(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RecurDimens.space2)) {
             Text(subscription.name, style = RecurType.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                stringResource(R.string.row_frequency_and_date, frequency, dates.dayMonthShort(nextPayment)),
+                stringResource(R.string.row_frequency_and_date, frequency, whenText),
                 style = RecurType.bodyMedium,
                 color = colors.onSurfaceVariant,
             )

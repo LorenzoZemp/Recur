@@ -13,6 +13,6 @@
      <action>Tap the Settings icon in the toolbar</action>
      <action>Verify that the Settings screen is shown, the add button is gone, and the toolbar is still on the right side of the screen</action>
      <action>Tap the Home icon in the toolbar</action>
-     <action>Verify that the Subscriptions list is shown and the add button is back in the bottom right corner</action>
+     <action>Verify that the Payments list is shown and the add button is back in the bottom right corner</action>
    </actions>
 </journey>

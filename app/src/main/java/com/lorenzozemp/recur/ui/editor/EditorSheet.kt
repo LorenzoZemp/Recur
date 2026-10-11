@@ -32,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -100,6 +101,8 @@ class EditorActions(
     val onName: (String) -> Unit,
     val onPrice: (String) -> Unit,
     val onStartDate: (LocalDate) -> Unit,
+    /** Null removes the end date. */
+    val onEndDate: (LocalDate?) -> Unit,
     val onFrequency: (PaymentFrequency) -> Unit,
     val onReminderTiming: (RenewalReminderTiming) -> Unit,
     val onReminderTime: (ReminderTime) -> Unit,
@@ -211,7 +214,7 @@ fun EditorSheetContent(
                     Text(stringResource(R.string.editor_start_date), style = RecurType.titleMedium, modifier = Modifier.weight(1f))
                     StartDateValue(draft.startDate, dates, actions.onStartDate)
                 }
-                SegmentRow(SegmentPosition.Last) {
+                SegmentRow(SegmentPosition.Middle) {
                     Text(stringResource(R.string.editor_frequency), style = RecurType.titleMedium, modifier = Modifier.weight(1f))
                     MenuValue(
                         label = stringResource(R.string.editor_frequency),
@@ -221,17 +224,27 @@ fun EditorSheetContent(
                         onSelect = actions.onFrequency,
                     )
                 }
+                SegmentRow(SegmentPosition.Last) {
+                    Text(stringResource(R.string.editor_end_date), style = RecurType.titleMedium, modifier = Modifier.weight(1f))
+                    EndDateValue(draft.endDate, draft.startDate, state.today, dates, actions.onEndDate)
+                }
             }
             ErrorFor(validation.priceError, editor.showErrors, state)
+            ErrorFor(validation.endDateError, editor.showErrors, state)
 
             GroupLabel(stringResource(R.string.editor_reminder), Modifier.padding(top = RecurDimens.space7))
             ReminderGroup(draft, state.preferences.remindersEnabled, dates, actions)
 
             GroupLabel(stringResource(R.string.editor_next_payment), Modifier.padding(top = RecurDimens.space7))
             SegmentRow(SegmentPosition.Only, leadingIcon = R.drawable.ic_calendar_month) {
-                val next = BillingSchedule.nextPaymentDate(draft.startDate, draft.frequency, state.today)
+                val next = BillingSchedule.nextPaymentDate(draft.startDate, draft.frequency, state.today, draft.endDate)
+                val final = BillingSchedule.finalPaymentDate(draft.startDate, draft.frequency, draft.endDate)
                 Text(
-                    stringResource(R.string.editor_next_payment_sentence, dates.full(next)),
+                    when (next) {
+                        null -> stringResource(R.string.editor_no_payments_left)
+                        final -> stringResource(R.string.editor_final_payment_sentence, dates.full(next))
+                        else -> stringResource(R.string.editor_next_payment_sentence, dates.full(next))
+                    },
                     style = RecurType.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -400,6 +413,61 @@ private fun StartDateValue(date: LocalDate, dates: DateFormats, onChange: (Local
             }) { Text(stringResource(R.string.action_ok)) }
         },
         dismissButton = { TextButton(onClick = { isOpen = false }) { Text(stringResource(R.string.action_cancel)) } },
+    ) {
+        DatePicker(state = picker)
+    }
+}
+
+/**
+ * The optional end date: "None" until one is picked. Days before the start
+ * date can't be chosen, and Remove goes back to a payment with no end.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EndDateValue(
+    date: LocalDate?,
+    startDate: LocalDate,
+    today: LocalDate,
+    dates: DateFormats,
+    onChange: (LocalDate?) -> Unit,
+) {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    val label = stringResource(R.string.editor_end_date)
+    ValueButton(date?.let(dates::full) ?: stringResource(R.string.editor_end_date_none), label) { isOpen = true }
+    if (!isOpen) return
+
+    fun LocalDate.toMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val earliest = startDate.toMillis()
+    val picker = rememberDatePickerState(
+        initialSelectedDateMillis = date?.toMillis(),
+        // With nothing chosen yet, open on the month an end date is most likely to be near.
+        initialDisplayedMonthMillis = (date ?: maxOf(startDate, today)).toMillis(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= earliest
+            override fun isSelectableYear(year: Int) = year >= startDate.year
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = { isOpen = false },
+        confirmButton = {
+            TextButton(onClick = {
+                picker.selectedDateMillis?.let {
+                    onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
+                }
+                isOpen = false
+            }) { Text(stringResource(R.string.action_ok)) }
+        },
+        dismissButton = {
+            // The dialog gives this slot room for one button, so the two share a row.
+            Row {
+                if (date != null) {
+                    TextButton(onClick = { onChange(null); isOpen = false }) {
+                        Text(stringResource(R.string.editor_end_date_remove))
+                    }
+                }
+                TextButton(onClick = { isOpen = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
     ) {
         DatePicker(state = picker)
     }

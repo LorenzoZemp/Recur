@@ -1,7 +1,7 @@
 <h1 align="center">Recur for Android</h1>
 
 <p align="center">
-  A calm little app for keeping an eye on your subscriptions.<br>
+  A calm little app for keeping an eye on your recurring payments.<br>
   See what's due, what it all costs in a year, and when each payment lands.
 </p>
 
@@ -16,10 +16,10 @@ The Android version of [Recur for iPhone](https://github.com/LorenzoZemp/SubTrac
 
 ## What it does
 
-- **Subscriptions**: everything you pay for, with what's still due before the end of the month.
-- **Spending**: your yearly, monthly and daily cost, and each subscription's share of it.
+- **Payments**: everything you pay for on a schedule, with what's still due before the end of the month.
+- **Spending**: your yearly, monthly and daily cost, and each payment's share of it.
 - **Calendar**: every payment in the month. Drag the card down for the full grid, or up for a dot overview.
-- **Reminders**: a heads-up before each renewal, set per subscription.
+- **Reminders**: a heads-up before each payment, set per payment.
 
 Everything stays on your device. No accounts, no servers, and no cloud backup.
 
@@ -56,6 +56,9 @@ adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver
 
 # The six samples plus "Reminder test", due today with its reminder 4 minutes away
 adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver --ei reminderInMinutes 4
+
+# The six samples plus a loan that has ended and a course with three weekly payments left
+adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver --ez endDates true
 ```
 
 The reminder journeys (`reminders-*.journey.xml`) start from a fresh install, so Android has not yet asked about notifications. `adb shell pm clear com.lorenzozemp.recur` gets back to that. Reminders use inexact alarms, so `reminder-notification` can take up to ten minutes after the reminder time.

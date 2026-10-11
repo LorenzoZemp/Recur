@@ -4,7 +4,7 @@
       Closing the editor with unsaved typing asks before throwing it away.
    </description>
    <actions>
-     <action>Tap the "Add subscription" button</action>
+     <action>Tap the "Add payment" button</action>
      <action>Tap the Name field and type "Half typed"</action>
      <action>Tap the close button at the top left of the sheet</action>
      <action>Verify that a dialog titled "Discard changes?" is shown</action>

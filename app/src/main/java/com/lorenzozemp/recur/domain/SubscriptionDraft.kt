@@ -20,6 +20,8 @@ data class SubscriptionDraft(
     val emoji: String = Subscription.DEFAULT_EMOJI,
     val reminderTiming: RenewalReminderTiming = RenewalReminderTiming.PaymentDay,
     val reminderTime: ReminderTime = ReminderTime.Default,
+    /** Null while the payment has no end. */
+    val endDate: LocalDate? = null,
 ) {
     val trimmedName: String get() = name.trim()
     val trimmedEmoji: String get() = emoji.trim()
@@ -41,11 +43,14 @@ data class SubscriptionDraft(
             else -> null
         }
         val emojiError = if (isSingleEmoji(trimmedEmoji)) null else SubscriptionDraftError.InvalidEmoji
+        // An end before the start would mean no payments at all.
+        val endDateError = if (endDate != null && endDate < startDate) SubscriptionDraftError.EndBeforeStart else null
         return Validation(
             price = price.takeIf { priceError == null },
             nameError = nameError,
             priceError = priceError,
             emojiError = emojiError,
+            endDateError = endDateError,
         )
     }
 
@@ -61,6 +66,7 @@ data class SubscriptionDraft(
             emoji = trimmedEmoji,
             reminderTiming = reminderTiming,
             reminderTime = reminderTime,
+            endDate = endDate,
         )
     }
 
@@ -70,8 +76,9 @@ data class SubscriptionDraft(
         val nameError: SubscriptionDraftError?,
         val priceError: SubscriptionDraftError?,
         val emojiError: SubscriptionDraftError?,
+        val endDateError: SubscriptionDraftError?,
     ) {
-        val firstError: SubscriptionDraftError? get() = nameError ?: priceError ?: emojiError
+        val firstError: SubscriptionDraftError? get() = nameError ?: priceError ?: emojiError ?: endDateError
         val isValid: Boolean get() = firstError == null
     }
 
@@ -87,6 +94,7 @@ data class SubscriptionDraft(
             emoji = subscription.emoji,
             reminderTiming = subscription.reminderTiming,
             reminderTime = subscription.reminderTime,
+            endDate = subscription.endDate,
         )
 
         /**
@@ -211,6 +219,7 @@ data class ValidatedSubscriptionDraft(
     val emoji: String,
     val reminderTiming: RenewalReminderTiming,
     val reminderTime: ReminderTime,
+    val endDate: LocalDate?,
 )
 
 /** What can be wrong with a draft. The editor turns each into a message. */
@@ -220,4 +229,5 @@ enum class SubscriptionDraftError {
     InvalidPrice,
     PriceOutOfRange,
     InvalidEmoji,
+    EndBeforeStart,
 }

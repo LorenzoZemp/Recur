@@ -6,15 +6,15 @@
       Recur offers a way to system settings instead of doing nothing.
    </description>
    <actions>
-     <action>Tap the "Renewal reminders" switch</action>
+     <action>Tap the "Payment reminders" switch</action>
      <action>Tap "Don't allow" in Android's notification prompt</action>
-     <action>Verify that Settings is shown and the "Renewal reminders" switch is off</action>
-     <action>Tap the "Renewal reminders" switch</action>
+     <action>Verify that Settings is shown and the "Payment reminders" switch is off</action>
+     <action>Tap the "Payment reminders" switch</action>
      <action>Tap "Don't allow" in Android's notification prompt</action>
      <action>Verify that a dialog titled "Notifications are off" is shown with an "Open settings" button</action>
      <action>Tap "Cancel"</action>
-     <action>Verify that the "Renewal reminders" switch is off</action>
-     <action>Tap the "Renewal reminders" switch</action>
+     <action>Verify that the "Payment reminders" switch is off</action>
+     <action>Tap the "Payment reminders" switch</action>
      <action>Verify that the "Notifications are off" dialog is shown again, without Android's own prompt</action>
      <action>Tap "Open settings"</action>
      <action>Verify that Android's notification settings for Recur are shown</action>

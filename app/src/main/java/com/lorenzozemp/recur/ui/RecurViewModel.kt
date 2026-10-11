@@ -227,6 +227,8 @@ class RecurViewModel(
     fun setDraftName(name: String) = updateDraft { it.copy(name = SubscriptionDraft.sanitizeNameInput(name)) }
     fun setDraftPrice(text: String) = updateDraft { it.copy(priceText = text) }
     fun setDraftStartDate(date: LocalDate) = updateDraft { it.copy(startDate = date) }
+    /** Null removes the end date. */
+    fun setDraftEndDate(date: LocalDate?) = updateDraft { it.copy(endDate = date) }
     fun setDraftFrequency(frequency: PaymentFrequency) = updateDraft { it.copy(frequency = frequency) }
     fun setDraftEmoji(emoji: String) = updateDraft { it.copy(emoji = emoji) }
     fun setDraftReminderTiming(timing: RenewalReminderTiming) = updateDraft { it.copy(reminderTiming = timing) }
@@ -260,6 +262,7 @@ class RecurViewModel(
             startDate = validated.startDate,
             reminderTiming = validated.reminderTiming,
             reminderTime = validated.reminderTime,
+            endDate = validated.endDate,
         )
         updateEditor { it.copy(isSaving = true) }
         viewModelScope.launch {
@@ -472,6 +475,8 @@ class RecurViewModel(
     private fun SubscriptionDraft.toSavedList() = arrayListOf(
         name, priceText, startDate.toEpochDay().toString(), frequency.storageKey, emoji,
         reminderTiming.storageValue.toString(), reminderTime.minutesAfterMidnight.toString(),
+        // Empty stands for "no end date".
+        endDate?.toEpochDay()?.toString().orEmpty(),
     )
 
     private fun List<String>.toDraft(): SubscriptionDraft? = runCatching {
@@ -483,6 +488,7 @@ class RecurViewModel(
             emoji = this[4],
             reminderTiming = RenewalReminderTiming.fromStorageValue(this[5].toInt()),
             reminderTime = ReminderTime.fromMinutesAfterMidnight(this[6].toInt()) ?: ReminderTime.Default,
+            endDate = getOrNull(7)?.toLongOrNull()?.let(LocalDate::ofEpochDay),
         )
     }.getOrNull()
 

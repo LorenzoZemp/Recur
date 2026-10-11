@@ -104,12 +104,19 @@ fun RecurApp(viewModel: RecurViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(RecurTab.Home) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
+    // Starts closed, so finished payments stay out of the way until asked for.
+    var showEndedPayments by rememberSaveable { mutableStateOf(false) }
     val snackbars = remember { SnackbarHostState() }
 
     // Coming back to the app may mean a new day or a revoked permission.
     LifecycleResumeEffect(viewModel) {
         viewModel.onForeground()
         onPauseOrDispose { }
+    }
+
+    // Spending and Calendar have nothing to show, so deleting the last one returns to Home.
+    LaunchedEffect(state.isEmpty) {
+        if (state.isEmpty && tab.needsSubscriptions) tab = RecurTab.Home
     }
 
     FeedbackHaptics(viewModel)
@@ -163,6 +170,8 @@ fun RecurApp(viewModel: RecurViewModel) {
                         listPadding = PaddingValues(bottom = bottomClearance + RecurDimens.space8),
                         showPrivacy = showPrivacy,
                         onShowPrivacy = { showPrivacy = it },
+                        showEndedPayments = showEndedPayments,
+                        onShowEndedPayments = { showEndedPayments = it },
                     )
                     SnackbarHost(
                         hostState = snackbars,
@@ -186,6 +195,7 @@ fun RecurApp(viewModel: RecurViewModel) {
                 selected = tab,
                 onSelect = selectTab,
                 onAdd = viewModel::presentAdd,
+                hasSubscriptions = !state.isEmpty,
                 layout = layout,
                 side = side,
                 modifier = Modifier
@@ -218,6 +228,8 @@ private fun TabContent(
     listPadding: PaddingValues,
     showPrivacy: Boolean,
     onShowPrivacy: (Boolean) -> Unit,
+    showEndedPayments: Boolean,
+    onShowEndedPayments: (Boolean) -> Unit,
 ) {
     when (tab) {
         RecurTab.Home -> HomeScreen(
@@ -226,7 +238,8 @@ private fun TabContent(
             onOpen = viewModel::presentDetail,
             onEdit = viewModel::presentEdit,
             onDelete = viewModel::delete,
-            onAdd = viewModel::presentAdd,
+            showEnded = showEndedPayments,
+            onShowEndedChange = onShowEndedPayments,
         )
         RecurTab.Spending -> SpendingScreen(
             state = state,
@@ -505,6 +518,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                         onName = viewModel::setDraftName,
                         onPrice = viewModel::setDraftPrice,
                         onStartDate = viewModel::setDraftStartDate,
+                        onEndDate = viewModel::setDraftEndDate,
                         onFrequency = viewModel::setDraftFrequency,
                         onReminderTiming = viewModel::setDraftReminderTiming,
                         onReminderTime = viewModel::setDraftReminderTime,

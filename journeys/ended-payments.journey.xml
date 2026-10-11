@@ -1,0 +1,25 @@
+<journey name="Payments that have ended">
+   <description>
+      Start state: the six sample subscriptions plus the end date samples (seed with "--ez endDates true";
+      see the README), with the Home tab open. "Car loan" ended two months ago and "Course" has three
+      weekly payments left.
+      Ended payments leave the main list and the totals, and wait in a section that starts closed.
+   </description>
+   <actions>
+     <action>Verify that "All payments" lists "Course" but not "Car loan"</action>
+     <action>Scroll to the end of the list</action>
+     <action>Verify that an "Ended" heading with the number 1 is shown below the last payment, and that no "Car loan" row is shown</action>
+     <action>Tap the "Ended" heading</action>
+     <action>Verify that a "Car loan" row appears under it reading "Monthly" and "Ended" with a date, and showing $310.00</action>
+     <action>Tap the "Car loan" row</action>
+     <action>Verify that the detail sheet shows "Started", "Final payment" and "Paid so far" of $4,030.00, and no "Next payment" line</action>
+     <action>Close the sheet and tap the Spending tab</action>
+     <action>Verify that "Cost breakdown" lists "Course" and does not list "Car loan"</action>
+     <action>Tap the Calendar tab and expand the calendar</action>
+     <action>Verify that this month shows no payment named "Car loan"</action>
+     <action>Tap the Home tab, scroll to the "Ended" heading, swipe the "Car loan" row left to delete it</action>
+     <action>Verify that the "Ended" heading has gone</action>
+     <action>Tap "Undo" on the snackbar</action>
+     <action>Verify that the "Ended" heading is back</action>
+   </actions>
+</journey>

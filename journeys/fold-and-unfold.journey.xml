@@ -14,9 +14,9 @@
      <action>Tap the add button</action>
      <action>Tap the Name field and type "Fold test"</action>
      <action>Fold the device</action>
-     <action>Verify that the "Add subscription" editor is still open and the Name field still reads "Fold test"</action>
+     <action>Verify that the "Add payment" editor is still open and the Name field still reads "Fold test"</action>
      <action>Unfold the device</action>
-     <action>Verify that the "Add subscription" editor is still open and the Name field still reads "Fold test"</action>
+     <action>Verify that the "Add payment" editor is still open and the Name field still reads "Fold test"</action>
      <action>Tap the close button at the top of the editor</action>
      <action>Tap "Discard" in the dialog that asks about unsaved changes</action>
      <action>Verify that the Calendar screen is shown</action>

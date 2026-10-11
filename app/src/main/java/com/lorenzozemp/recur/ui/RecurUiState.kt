@@ -8,6 +8,7 @@ import com.lorenzozemp.recur.domain.CalendarMonthSnapshot
 import com.lorenzozemp.recur.domain.MoneyFormatter
 import com.lorenzozemp.recur.domain.Subscription
 import com.lorenzozemp.recur.domain.SubscriptionDraft
+import com.lorenzozemp.recur.domain.hasEnded
 import java.time.LocalDate
 import java.util.UUID
 
@@ -32,6 +33,13 @@ data class RecurUiState(
 ) {
     val money: MoneyFormatter = MoneyFormatter(environment.locale, preferences.currencyCode)
     val today: LocalDate get() = environment.today
+
+    /** Nothing has been added. False while still loading, so launch doesn't flash the empty state. */
+    val isEmpty: Boolean get() = isLoaded && subscriptions.isEmpty()
+
+    /** Home lists these two apart: what is still being paid, then what has finished. */
+    val activeSubscriptions: List<Subscription> = subscriptions.filterNot { it.hasEnded(environment.today) }
+    val endedSubscriptions: List<Subscription> = subscriptions.filter { it.hasEnded(environment.today) }
 
     fun subscription(id: UUID): Subscription? = subscriptions.firstOrNull { it.id == id }
 }

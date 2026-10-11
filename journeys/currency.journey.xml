@@ -20,7 +20,7 @@
      <action>Tap the Home icon in the toolbar</action>
      <action>Verify that every amount now starts with "฿" and keeps the same digits as before</action>
      <action>Tap the add button</action>
-     <action>Verify that the price field is labelled "Price (THB)"</action>
+     <action>Verify that the amount field is labelled "Amount (THB)"</action>
      <action>Close the editor without saving</action>
      <action>Tap the Settings icon in the toolbar, tap the "Currency" row, tap "Swiss Franc" and swipe the sheet down</action>
      <action>Verify that the "Currency" row reads "CHF" and shows a "$", because the franc has no symbol of its own</action>

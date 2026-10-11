@@ -1,0 +1,26 @@
+<journey name="A payment with an end date">
+   <description>
+      Start state: the six sample subscriptions, with the Home tab open.
+      An end date is optional. Once set, the payment shows its final payment, and removing it goes back
+      to a payment with no end.
+   </description>
+   <actions>
+     <action>Tap the add button</action>
+     <action>Verify that the "End date" row under "Frequency" reads "None"</action>
+     <action>Tap the Name field and type "Loan", then tap the Amount field and type "100"</action>
+     <action>Tap the value beside "End date"</action>
+     <action>Verify that the date picker shows "Cancel" and "OK" with no "Remove" button, and that days before today cannot be chosen</action>
+     <action>Move the date picker to the month after next, tap day 20 and tap "OK"</action>
+     <action>Verify that the "End date" row shows the 20th of that month and the sheet still reads "Your next payment will be" followed by a date</action>
+     <action>Tap "Save"</action>
+     <action>Verify that Home lists a row named "Loan" under "All payments", and that there is no "Ended" section</action>
+     <action>Tap the "Loan" row</action>
+     <action>Verify that the detail sheet shows "Next payment" and "Final payment" lines, and that the final payment is in the month after next on today's day of the month</action>
+     <action>Tap "Edit", then tap the value beside "End date"</action>
+     <action>Verify that the date picker now shows "Remove" beside "Cancel", and that the two do not overlap</action>
+     <action>Tap "Remove"</action>
+     <action>Verify that the "End date" row reads "None"</action>
+     <action>Tap the value beside "End date", tap the day of the next payment and tap "OK"</action>
+     <action>Verify that the sheet reads "Your final payment will be" followed by that date</action>
+   </actions>
+</journey>

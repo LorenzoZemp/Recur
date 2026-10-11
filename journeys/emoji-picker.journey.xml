@@ -4,14 +4,14 @@
       The emoji at the top of the editor opens a half-height picker, and one tap on an emoji applies it and closes the picker.
    </description>
    <actions>
-     <action>Tap the "Add subscription" button</action>
+     <action>Tap the "Add payment" button</action>
      <action>Verify that a package emoji sits on a soft shape at the top of the sheet, and that there is no button labelled "Change"</action>
      <action>Tap the package emoji at the top of the sheet</action>
      <action>Verify that a second sheet has risen over roughly the lower half of the screen, with a row of category chips and emoji grouped under headings such as "Shopping", and that it has no "Done" or "Cancel" button</action>
      <action>Verify that the package emoji in the list is marked as selected with a circle behind it</action>
      <action>Verify that the emoji list runs behind the gesture bar to the bottom edge of the screen rather than stopping above it</action>
      <action>Tap the gift emoji in the list</action>
-     <action>Verify that the picker has closed and the emoji at the top of the "Add subscription" sheet is now a gift</action>
+     <action>Verify that the picker has closed and the emoji at the top of the "Add payment" sheet is now a gift</action>
      <action>Tap the gift emoji at the top of the sheet</action>
      <action>Swipe the row of category chips to the left until the "Nature" chip is visible</action>
      <action>Tap the "Nature" chip</action>
@@ -20,6 +20,6 @@
      <action>Press the system Back button once</action>
      <action>Verify that the picker has dropped back to roughly the lower half of the screen</action>
      <action>Press the system Back button once</action>
-     <action>Verify that the picker has closed, the "Add subscription" sheet is still open, and its emoji is still a gift</action>
+     <action>Verify that the picker has closed, the "Add payment" sheet is still open, and its emoji is still a gift</action>
    </actions>
 </journey>

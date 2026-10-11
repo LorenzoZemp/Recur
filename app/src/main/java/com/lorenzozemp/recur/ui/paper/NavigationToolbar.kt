@@ -98,6 +98,9 @@ enum class RecurTab(
 
     /** Settings has nothing to add to, so the add button leaves while it is open. */
     val showsAdd: Boolean get() = this != Settings
+
+    /** Spending and Calendar are empty pages until something is added, so they wait greyed out. */
+    val needsSubscriptions: Boolean get() = this == Spending || this == Calendar
 }
 
 /**
@@ -115,6 +118,7 @@ fun NavigationToolbar(
     onSelect: (RecurTab) -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
+    hasSubscriptions: Boolean = true,
     layout: NavigationLayout = NavigationLayout.Centered,
     side: ToolbarSide = ToolbarSide.Right,
 ) {
@@ -126,16 +130,16 @@ fun NavigationToolbar(
     when (layout) {
         NavigationLayout.Centered -> BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
             // Narrow phones cannot fit a label beside four icons and the add button.
-            HorizontalToolbar(selected, select, onAdd, showLabel = maxWidth >= LabelMinWidth, addFirst = false)
+            HorizontalToolbar(selected, select, onAdd, hasSubscriptions, showLabel = maxWidth >= LabelMinWidth, addFirst = false)
         }
         NavigationLayout.HorizontalCorner -> {
             // The add button takes the corner. Left is a side of the screen, so in a
             // right-to-left language the corner on the left is the end of the row.
             val leftIsStart = LocalLayoutDirection.current == LayoutDirection.Ltr
             val addFirst = (side == ToolbarSide.Left) == leftIsStart
-            HorizontalToolbar(selected, select, onAdd, showLabel = true, addFirst = addFirst, modifier = modifier)
+            HorizontalToolbar(selected, select, onAdd, hasSubscriptions, showLabel = true, addFirst = addFirst, modifier = modifier)
         }
-        NavigationLayout.VerticalCorner -> VerticalToolbar(selected, select, onAdd, side, modifier)
+        NavigationLayout.VerticalCorner -> VerticalToolbar(selected, select, onAdd, hasSubscriptions, side, modifier)
     }
 }
 
@@ -149,6 +153,7 @@ private fun HorizontalToolbar(
     selected: RecurTab,
     onSelect: (RecurTab) -> Unit,
     onAdd: () -> Unit,
+    hasSubscriptions: Boolean,
     showLabel: Boolean,
     addFirst: Boolean,
     modifier: Modifier = Modifier,
@@ -175,7 +180,8 @@ private fun HorizontalToolbar(
             expandedShadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
         ) {
             for (tab in RecurTab.entries) {
-                ToolbarDestination(tab, tab == selected, showLabel, TooltipAnchorPosition.Above) { onSelect(tab) }
+                val enabled = hasSubscriptions || !tab.needsSubscriptions
+                ToolbarDestination(tab, tab == selected, showLabel, TooltipAnchorPosition.Above, enabled) { onSelect(tab) }
             }
         }
         if (!addFirst) addButton(Modifier.padding(start = RecurDimens.space3))
@@ -189,6 +195,7 @@ private fun VerticalToolbar(
     selected: RecurTab,
     onSelect: (RecurTab) -> Unit,
     onAdd: () -> Unit,
+    hasSubscriptions: Boolean,
     side: ToolbarSide,
     modifier: Modifier = Modifier,
 ) {
@@ -203,7 +210,8 @@ private fun VerticalToolbar(
             expandedShadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
         ) {
             for (tab in RecurTab.entries) {
-                ToolbarDestination(tab, tab == selected, showLabel = false, tooltipSide, upright = true) { onSelect(tab) }
+                val enabled = hasSubscriptions || !tab.needsSubscriptions
+                ToolbarDestination(tab, tab == selected, showLabel = false, tooltipSide, enabled, upright = true) { onSelect(tab) }
             }
         }
         // The pill settles into the corner as the add button leaves on Settings.
@@ -237,6 +245,7 @@ private fun ToolbarDestination(
     isSelected: Boolean,
     showLabel: Boolean,
     tooltipPosition: TooltipAnchorPosition,
+    enabled: Boolean = true,
     upright: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -248,6 +257,16 @@ private fun ToolbarDestination(
         targetValue = if (isSelected) colors.secondaryContainer else Color.Transparent,
         animationSpec = motion.fastEffectsSpec(),
         label = "destination pill",
+    )
+    val tint by animateColorAsState(
+        targetValue = when {
+            isSelected -> colors.onSecondaryContainer
+            enabled -> colors.onSurfaceVariant
+            // Material's strength for anything switched off.
+            else -> colors.onSurface.copy(alpha = 0.38f)
+        },
+        animationSpec = motion.fastEffectsSpec(),
+        label = "destination tint",
     )
     val uprightHeight by animateDpAsState(
         targetValue = if (isSelected) UprightSelectedHeight else RecurDimens.toolbarItem,
@@ -270,6 +289,7 @@ private fun ToolbarDestination(
                 )
                 .selectable(
                     selected = isSelected,
+                    enabled = enabled,
                     interactionSource = interactions,
                     indication = null,
                     role = Role.Tab,
@@ -294,7 +314,7 @@ private fun ToolbarDestination(
                 Icon(
                     painterResource(if (isSelected) tab.selectedIcon else tab.icon),
                     contentDescription = null,
-                    tint = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    tint = tint,
                     modifier = Modifier.size(24.dp),
                 )
                 AnimatedVisibility(

@@ -13,8 +13,8 @@ class BillingAnalytics(
     private val names: NameOrdering,
 ) {
     fun snapshot(subscriptions: List<Subscription>): BillingSnapshot {
-        // Yearly totals leave out free subscriptions and ones that haven't
-        // started. Future starts are listed separately so Spending can show
+        // Yearly totals leave out free subscriptions, ones that haven't
+        // started, and ones whose end date has passed. Future starts are listed separately so Spending can show
         // them without changing what the totals mean. One ID set covers both
         // lists so a duplicated record never appears as paid and upcoming.
         val seenIds = mutableSetOf<UUID>()
@@ -22,6 +22,7 @@ class BillingAnalytics(
         val upcoming = mutableListOf<Subscription>()
         for (subscription in subscriptions) {
             if (subscription.price <= 0 || !seenIds.add(subscription.id)) continue
+            if (subscription.hasEnded(today)) continue
             if (subscription.startDate <= today) contributors += subscription else upcoming += subscription
         }
 
@@ -64,7 +65,9 @@ class BillingAnalytics(
         val paidSoFar = mutableMapOf<UUID, Double>()
         for (subscription in subscriptions) {
             if (subscription.id in paidSoFar) continue
-            val count = BillingSchedule.occurrenceCountThrough(subscription.startDate, subscription.frequency, today)
+            val count = BillingSchedule.occurrenceCountThrough(
+                subscription.startDate, subscription.frequency, today, subscription.endDate,
+            )
             paidSoFar[subscription.id] = count * subscription.price
         }
 
@@ -92,6 +95,7 @@ class BillingAnalytics(
             if (subscription.price <= 0 || !seenIds.add(subscription.id)) continue
             val count = BillingSchedule.occurrenceCount(
                 subscription.startDate, subscription.frequency, from = today, untilExclusive = nextMonthStart,
+                endDate = subscription.endDate,
             )
             if (count == 0) continue
             total += count * subscription.price
@@ -113,12 +117,13 @@ class BillingAnalytics(
     private fun nextPaidSubscriptionId(subscriptions: List<Subscription>): UUID? =
         subscriptions
             .filter { it.price > 0 }
+            .mapNotNull { subscription -> subscription.nextPaymentDate(today)?.let { subscription to it } }
             .minWithOrNull(
-                compareBy<Subscription> { it.nextPaymentDate(today) }
-                    .thenComparing { a, b -> names.compareInsensitive(a.name, b.name) }
-                    .thenComparing { a, b -> compareIds(a.id, b.id) }
+                compareBy<Pair<Subscription, LocalDate>> { it.second }
+                    .thenComparing { a, b -> names.compareInsensitive(a.first.name, b.first.name) }
+                    .thenComparing { a, b -> compareIds(a.first.id, b.first.id) }
             )
-            ?.id
+            ?.first?.id
 
     private val Subscription.annualSpend: Double get() = price * frequency.annualizationFactor
 }

@@ -1,6 +1,7 @@
 package com.lorenzozemp.recur.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Query
@@ -25,7 +26,13 @@ interface SubscriptionDao {
     suspend fun deleteById(id: String)
 }
 
-@Database(entities = [SubscriptionEntity::class], version = 1)
+// Version 2 added the optional end date. It is a new empty column, so Room
+// can write that migration itself from the saved schema files.
+@Database(
+    entities = [SubscriptionEntity::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class RecurDatabase : RoomDatabase() {
     abstract fun subscriptions(): SubscriptionDao
 

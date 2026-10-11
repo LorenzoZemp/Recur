@@ -23,7 +23,8 @@ enum class SubscriptionSortOrder(val storageKey: String) {
      */
     fun comparator(today: LocalDate, names: NameOrdering): Comparator<Subscription> {
         val primary: Comparator<Subscription> = when (this) {
-            NextPayment -> compareBy { it.nextPaymentDate(today) }
+            // Anything that has ended has no next payment, so it goes last.
+            NextPayment -> compareBy(nullsLast()) { it.nextPaymentDate(today) }
             OldestFirst -> compareBy { it.startDate }
             PriceDescending -> compareByDescending { it.price }
             PriceAscending -> compareBy { it.price }

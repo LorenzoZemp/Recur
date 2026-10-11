@@ -21,7 +21,9 @@ import java.time.LocalTime
  * adb shell am broadcast -n com.lorenzozemp.recur/.DebugSeedReceiver
  * Add `--ez clear true` to end with an empty app instead, or
  * `--ei reminderInMinutes 2` to add a subscription due today whose reminder
- * is that many minutes away, for checking notifications.
+ * is that many minutes away, for checking notifications, or
+ * `--ez endDates true` to add a loan that has ended and a course with three
+ * weekly payments left.
  */
 class DebugSeedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -37,6 +39,21 @@ class DebugSeedReceiver : BroadcastReceiver() {
                     Subscription(
                         name = "Reminder test", frequency = PaymentFrequency.Monthly, emoji = "🔔", price = 1.0,
                         startDate = LocalDate.now(), reminderTime = ReminderTime(time.hour, time.minute),
+                    )
+                )
+            }
+            if (intent.getBooleanExtra("endDates", false)) {
+                val today = LocalDate.now()
+                repository.save(
+                    Subscription(
+                        name = "Car loan", frequency = PaymentFrequency.Monthly, emoji = "🚗", price = 310.0,
+                        startDate = today.minusMonths(14), endDate = today.minusMonths(2),
+                    )
+                )
+                repository.save(
+                    Subscription(
+                        name = "Course", frequency = PaymentFrequency.Weekly, emoji = "🎓", price = 40.0,
+                        startDate = today.minusWeeks(5).plusDays(2), endDate = today.plusWeeks(3),
                     )
                 )
             }

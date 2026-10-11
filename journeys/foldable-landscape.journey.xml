@@ -15,10 +15,10 @@
      <action>Tap the Settings icon at the bottom of the toolbar</action>
      <action>Verify that the Settings screen is shown, the add button is gone, and the toolbar sits in the bottom right corner where the add button was</action>
      <action>Tap the Home icon at the top of the toolbar</action>
-     <action>Verify that the Subscriptions list is shown and the add button is back below the toolbar</action>
+     <action>Verify that the Payments list is shown and the add button is back below the toolbar</action>
      <action>Tap the add button</action>
-     <action>Verify that the "Add subscription" editor opens</action>
+     <action>Verify that the "Add payment" editor opens</action>
      <action>Tap the close button at the top of the editor</action>
-     <action>Verify that the Subscriptions list is shown again</action>
+     <action>Verify that the Payments list is shown again</action>
    </actions>
 </journey>

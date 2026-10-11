@@ -7,14 +7,14 @@
    <actions>
      <action>Tap the add button</action>
      <action>Tap the Name field and type "Later"</action>
-     <action>Tap the Price field and type "50"</action>
+     <action>Tap the Amount field and type "50"</action>
      <action>Tap the start date, move the date picker to the next month, tap day 15 and tap "OK"</action>
      <action>Verify that the sheet reads "Your next payment will be" followed by the 15th of next month</action>
      <action>Tap the value beside "Frequency" and tap "Yearly"</action>
      <action>Tap "Save"</action>
      <action>Verify that Home lists a row named "Later" reading "Yearly" with the 15th of next month, and that the large total at the top is still $108.92 or less</action>
      <action>Tap the Spending tab in the bottom toolbar</action>
-     <action>Verify that the lines under the yearly amount include "$50.00 per year starting" with a date, and that the count reads "Across 6 paid subscriptions"</action>
+     <action>Verify that the lines under the yearly amount include "$50.00 per year starting" with a date, and that the count reads "Across 6 recurring payments"</action>
      <action>Scroll to the end of the list</action>
      <action>Verify that the last row is "Later", reads "Starting" with a date, and has no percentage or bar</action>
    </actions>

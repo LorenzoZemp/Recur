@@ -21,6 +21,11 @@ data class Subscription(
     val startDate: LocalDate,
     val reminderTiming: RenewalReminderTiming = RenewalReminderTiming.PaymentDay,
     val reminderTime: ReminderTime = ReminderTime.Default,
+    /**
+     * The last day a payment can fall on, for things like a loan that finish.
+     * Null means it carries on until it is deleted.
+     */
+    val endDate: LocalDate? = null,
 ) {
     companion object {
         const val DEFAULT_EMOJI = "📦"
