@@ -1,0 +1,22 @@
+<journey name="An end date before the start date">
+   <description>
+      Start state: empty app.
+      The end date picker will not offer a day before the start date, so the two can only cross when the
+      start date is moved later afterwards. Saving then explains the problem and saves nothing.
+   </description>
+   <actions>
+     <action>Tap the add button</action>
+     <action>Tap the Name field and type "Loan", then tap the Amount field and type "100"</action>
+     <action>Tap the value beside "End date", move the date picker to the next month, tap day 15 and tap "OK"</action>
+     <action>Tap the value beside "Start date", move the date picker forward two months, tap day 20 and tap "OK"</action>
+     <action>Verify that "Start date" now shows a later date than "End date"</action>
+     <action>Tap "Save"</action>
+     <action>Verify that the sheet is still open and shows "Choose an end date on or after the start date."</action>
+     <action>Tap the value beside "End date"</action>
+     <action>Verify that the date picker opens on the month of the start date and that day 19 of that month cannot be chosen</action>
+     <action>Tap day 25 and tap "OK"</action>
+     <action>Verify that the message "Choose an end date on or after the start date." is no longer shown</action>
+     <action>Tap "Save"</action>
+     <action>Verify that the sheet has closed and Home lists a row named "Loan"</action>
+   </actions>
+</journey>

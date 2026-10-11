@@ -472,6 +472,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 onDismissRequest = viewModel::dismissSheet,
                 sheetState = rememberFullHeightSheetState(),
                 containerColor = colors.surfaceContainerLow,
+                underNavigationBar = true,
             ) {
                 DetailSheetContent(
                     subscription = sheet.subscription,
@@ -501,6 +502,8 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 },
                 // The editor is a full screen of paper, so it uses the paper colour, not the card colour.
                 containerColor = colors.surface,
+                // The form scrolls on behind the gesture bar rather than being cut off above it.
+                underNavigationBar = true,
             ) {
                 EditorSheetContent(
                     editor = editor,

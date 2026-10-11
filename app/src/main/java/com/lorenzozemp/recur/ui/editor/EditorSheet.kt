@@ -10,10 +10,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -49,8 +54,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -153,11 +164,15 @@ fun EditorSheetContent(
             }
         }
 
+        val scroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .imePadding()
+                .fadingTopEdge(scroll)
+                .verticalScroll(scroll)
+                // The sheet runs to the bottom edge, so the last row needs room to
+                // scroll clear of the gesture bar, or of the keyboard when it is up.
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                 .padding(horizontal = RecurDimens.space6)
                 .padding(bottom = RecurDimens.space8),
         ) {
@@ -263,6 +278,25 @@ fun EditorSheetContent(
         }
     }
 }
+
+/**
+ * Fades the form out under the title row once it has been scrolled, so rows
+ * slide away softly instead of being cut off in a hard line.
+ */
+private fun Modifier.fadingTopEdge(scroll: ScrollState) = this
+    // Drawn to its own layer so the fade erases the form, not the sheet behind it.
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        // Grows with the first few pixels of scrolling, so nothing fades while the form is at rest.
+        val height = minOf(scroll.value.toFloat(), 24.dp.toPx())
+        if (height > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
 
 @Composable
 private fun ErrorFor(error: SubscriptionDraftError?, show: Boolean, state: RecurUiState) {
@@ -438,10 +472,12 @@ private fun EndDateValue(
 
     fun LocalDate.toMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     val earliest = startDate.toMillis()
+    // An end date left behind by a later start date can't be picked any more, so it isn't shown as chosen.
+    val current = date?.takeIf { it >= startDate }
     val picker = rememberDatePickerState(
-        initialSelectedDateMillis = date?.toMillis(),
-        // With nothing chosen yet, open on the month an end date is most likely to be near.
-        initialDisplayedMonthMillis = (date ?: maxOf(startDate, today)).toMillis(),
+        initialSelectedDateMillis = current?.toMillis(),
+        // With nothing to show, open on the month an end date is most likely to be near.
+        initialDisplayedMonthMillis = (current ?: maxOf(startDate, today)).toMillis(),
         selectableDates = object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= earliest
             override fun isSelectableYear(year: Int) = year >= startDate.year

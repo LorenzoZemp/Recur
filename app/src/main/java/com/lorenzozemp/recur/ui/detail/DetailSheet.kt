@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +56,8 @@ fun DetailSheetContent(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            // The sheet runs to the bottom edge; this keeps Delete clear of the gesture bar.
+            .navigationBarsPadding()
             .padding(horizontal = RecurDimens.space6)
             .padding(bottom = RecurDimens.space7),
         horizontalAlignment = Alignment.CenterHorizontally,
