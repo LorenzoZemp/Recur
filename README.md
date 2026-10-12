@@ -33,7 +33,7 @@ Kotlin · Jetpack Compose · Material 3 Expressive · Room · DataStore · Alarm
 
 ## Running it
 
-Open the folder in Android Studio and run the **app** configuration on an Android 16 (API 36) or later emulator or device.
+Open the folder in Android Studio and run the **app** configuration on an Android 14 (API 34) or later emulator or device.
 
 ## Checking it
 
