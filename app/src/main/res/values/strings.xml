@@ -106,6 +106,10 @@
     <string name="settings_about">About Recur</string>
     <string name="settings_stored_on_device">Stored on this device</string>
     <string name="settings_no_account">No account, advertising, or analytics</string>
+    <string name="settings_tip_title">Buy the developer a beer</string>
+    <string name="settings_tip_note">Recur is free. This just says thanks.</string>
+    <string name="tip_thanks">Cheers! Thanks for the beer 🍺</string>
+    <string name="tip_pending">Thanks! Your beer will arrive once the payment clears.</string>
     <!-- %1$s is the version number. -->
     <string name="settings_signature">Lorenzo Sae-Phoo Zemp · Recur %1$s\nMade with care in Melbourne</string>
     <string name="notifications_off_title">Notifications are off</string>
@@ -126,6 +130,8 @@
     <string name="privacy_reminders_body">Payment reminders are scheduled on this phone, and only when you turn them on.</string>
     <string name="privacy_backup_title">Backups</string>
     <string name="privacy_backup_body">Recur is left out of Google cloud backups. Your data moves only when you copy this phone directly to a new one.</string>
+    <string name="privacy_tips_title">Tips</string>
+    <string name="privacy_tips_body">Tips are handled by Google Play, and Recur never sees your payment details. Google\'s billing tools also send Google technical diagnostics, never your recurring payments.</string>
     <string name="privacy_delete_title">Deleting data</string>
     <string name="privacy_delete_body">Swipe a recurring payment to delete it, or use Delete in its details. Uninstalling Recur removes everything.</string>
 

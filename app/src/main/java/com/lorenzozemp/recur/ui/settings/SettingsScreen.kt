@@ -1,6 +1,7 @@
 package com.lorenzozemp.recur.ui.settings
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
@@ -97,11 +98,14 @@ class SettingsActions(
     val onReminders: (enabled: Boolean, permissionGranted: Boolean, canAskAgain: Boolean) -> Unit,
     val onDismissSystemSettingsOffer: () -> Unit,
     val onOpenPrivacy: () -> Unit,
+    /** Opens Google Play's purchase sheet for a beer over this activity. */
+    val onBuyBeer: (Activity) -> Unit,
 )
 
 /**
- * Preferences with their controls inline. There is only one place to go
- * from here (Privacy), so no row ever holds two tappable destinations.
+ * Preferences with their controls inline. Privacy is the only screen to go
+ * to from here; the beer row opens Google Play's sheet instead. No row ever
+ * holds two tappable destinations.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -213,22 +217,42 @@ fun SettingsScreen(
         }
 
         GroupLabel(stringResource(R.string.settings_about), Modifier.padding(top = RecurDimens.space7))
-        SegmentRow(
-            SegmentPosition.Only,
-            minHeight = RecurDimens.rowSubscription,
-            leadingIcon = R.drawable.ic_front_hand,
-            onClick = actions.onOpenPrivacy,
-        ) {
-            RowTitle(
-                stringResource(R.string.settings_stored_on_device),
-                Modifier.weight(1f),
-                supporting = stringResource(R.string.settings_no_account),
-            )
-            Icon(
-                painterResource(R.drawable.ic_chevron_right),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        // The beer row only appears where Google Play can sell one.
+        val tipPrice = state.tipPrice
+        SegmentGroup {
+            SegmentRow(
+                if (tipPrice == null) SegmentPosition.Only else SegmentPosition.First,
+                minHeight = RecurDimens.rowSubscription,
+                leadingIcon = R.drawable.ic_front_hand,
+                onClick = actions.onOpenPrivacy,
+            ) {
+                RowTitle(
+                    stringResource(R.string.settings_stored_on_device),
+                    Modifier.weight(1f),
+                    supporting = stringResource(R.string.settings_no_account),
+                )
+                Icon(
+                    painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (tipPrice != null) {
+                val activity = LocalActivity.current
+                SegmentRow(
+                    SegmentPosition.Last,
+                    minHeight = RecurDimens.rowSubscription,
+                    leadingIcon = R.drawable.ic_sports_bar,
+                    onClick = { activity?.let(actions.onBuyBeer) },
+                ) {
+                    RowTitle(
+                        stringResource(R.string.settings_tip_title),
+                        Modifier.weight(1f),
+                        supporting = stringResource(R.string.settings_tip_note),
+                    )
+                    Text(tipPrice, style = RecurType.titleMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            }
         }
 
         Text(

@@ -1,0 +1,14 @@
+<journey name="Tip jar">
+   <description>
+      Start state: the six sample subscriptions, on a debug build installed directly (not from Google Play).
+      Google Play has no beer to sell to a build it didn't install, so the beer row stays hidden and About Recur keeps its single Privacy row. Privacy explains how tips are handled. A real purchase needs the Internal testing track and can't be scripted.
+   </description>
+   <actions>
+     <action>Tap "Settings" in the bottom toolbar</action>
+     <action>Scroll to the bottom of Settings</action>
+     <action>Verify that "About Recur" holds one row, "Stored on this device", and that no "Buy the developer a beer" row is shown</action>
+     <action>Tap "Stored on this device"</action>
+     <action>Scroll to the bottom of Privacy</action>
+     <action>Verify that a "Tips" detail reads "Tips are handled by Google Play, and Recur never sees your payment details." followed by a line about Google's billing tools sending technical diagnostics</action>
+   </actions>
+</journey>

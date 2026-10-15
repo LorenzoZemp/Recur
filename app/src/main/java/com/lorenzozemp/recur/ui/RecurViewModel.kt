@@ -1,8 +1,11 @@
 package com.lorenzozemp.recur.ui
 
+import android.app.Activity
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lorenzozemp.recur.billing.TipEvent
+import com.lorenzozemp.recur.billing.TipJar
 import com.lorenzozemp.recur.data.AppAppearance
 import com.lorenzozemp.recur.data.AppEnvironment
 import com.lorenzozemp.recur.data.EnvironmentSource
@@ -49,6 +52,7 @@ class RecurViewModel(
     private val preferences: PreferencesStore,
     private val environmentSource: EnvironmentSource,
     private val reminders: ReminderScheduling,
+    private val tipJar: TipJar,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -80,6 +84,11 @@ class RecurViewModel(
     /** Haptic moments. Collected at the app root so a closing sheet can't cancel them. */
     val feedback: SharedFlow<RecurFeedback> = feedbackEvents.asSharedFlow()
 
+    private val tipEvents = MutableSharedFlow<TipEvent>(extraBufferCapacity = 4)
+
+    /** A thank-you for each beer, shown once as a snackbar. */
+    val tipMessages: SharedFlow<TipEvent> = tipEvents.asSharedFlow()
+
     // Reminder work runs one at a time, and each turn reads the setting and the
     // subscriptions after it starts. Otherwise a turn that read "off" just
     // before the switch was turned on could run last and cancel the new alarm.
@@ -91,18 +100,28 @@ class RecurViewModel(
         preferences.preferences,
         environmentSource.environment,
         session,
-    ) { subscriptions, preferences, environment, session ->
-        buildState(subscriptions, preferences, environment, session, isLoaded = true)
+        tipJar.price,
+    ) { subscriptions, preferences, environment, session, tipPrice ->
+        buildState(subscriptions, preferences, environment, session, tipPrice, isLoaded = true)
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
-        buildState(emptyList(), UserPreferences(), environmentSource.environment.value, session.value, isLoaded = false),
+        buildState(
+            emptyList(), UserPreferences(), environmentSource.environment.value, session.value,
+            tipJar.price.value, isLoaded = false,
+        ),
     )
 
     init {
         // Keep the saved copy current, so the open sheet, a half-typed draft and
         // the browsed month survive Android closing the app in the background.
         viewModelScope.launch { session.collect(::saveSession) }
+        viewModelScope.launch {
+            tipJar.events.collect { event ->
+                tipEvents.tryEmit(event)
+                if (event == TipEvent.Thanks) feedbackEvents.tryEmit(RecurFeedback.Confirm)
+            }
+        }
     }
 
     private fun buildState(
@@ -110,6 +129,7 @@ class RecurViewModel(
         preferences: UserPreferences,
         environment: AppEnvironment,
         session: Session,
+        tipPrice: String?,
         isLoaded: Boolean,
     ): RecurUiState {
         val names = NameOrdering(environment.locale)
@@ -144,6 +164,7 @@ class RecurViewModel(
                 isChanging = session.pendingReminderIntent != null,
                 offerSystemSettings = session.offerSystemSettings,
             ),
+            tipPrice = tipPrice,
         )
     }
 
@@ -157,6 +178,7 @@ class RecurViewModel(
     fun onForeground() {
         environmentSource.refresh()
         reminders.clearDelivered()
+        tipJar.refresh()
         viewModelScope.launch {
             val stored = preferences.preferences.first()
             if (stored.remindersEnabled && !reminders.canPostReminders()) {
@@ -404,6 +426,9 @@ class RecurViewModel(
     }
 
     fun dismissSystemSettingsOffer() = session.update { it.copy(offerSystemSettings = false) }
+
+    /** Google Play's sheet needs the screen to open over; the result arrives through the tip jar. */
+    fun buyBeer(activity: Activity) = tipJar.buy(activity)
 
     // endregion
 

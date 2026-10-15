@@ -1,5 +1,8 @@
 package com.lorenzozemp.recur.ui
 
+import android.app.Activity
+import com.lorenzozemp.recur.billing.TipEvent
+import com.lorenzozemp.recur.billing.TipJar
 import com.lorenzozemp.recur.data.AppAppearance
 import com.lorenzozemp.recur.data.AppEnvironment
 import com.lorenzozemp.recur.data.EnvironmentSource
@@ -10,6 +13,7 @@ import com.lorenzozemp.recur.data.UserPreferences
 import com.lorenzozemp.recur.domain.Subscription
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
 import com.lorenzozemp.recur.reminders.ReminderScheduling
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.IOException
@@ -83,4 +87,13 @@ class RecordingReminders(var permitted: Boolean = true) : ReminderScheduling {
     }
 
     override fun clearDelivered() { clearedDelivered++ }
+}
+
+/** A tip jar the test sets a price on and sends purchase results through. */
+class FakeTipJar : TipJar {
+    override val price = MutableStateFlow<String?>(null)
+    override val events = MutableSharedFlow<TipEvent>(extraBufferCapacity = 4)
+    var refreshCount = 0
+    override fun buy(activity: Activity) = Unit
+    override fun refresh() { refreshCount++ }
 }

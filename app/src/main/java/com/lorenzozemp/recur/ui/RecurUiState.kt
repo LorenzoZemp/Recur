@@ -30,6 +30,8 @@ data class RecurUiState(
     val pendingUndo: Subscription?,
     val issue: RecurIssue?,
     val reminders: ReminderUiState,
+    /** Google Play's price for a beer, or null when one can't be bought, which hides the row. */
+    val tipPrice: String? = null,
 ) {
     val money: MoneyFormatter = MoneyFormatter(environment.locale, preferences.currencyCode)
     val today: LocalDate get() = environment.today
