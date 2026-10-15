@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import com.lorenzozemp.recur.AppContainer
@@ -44,6 +45,8 @@ object RecurWidgets {
      * how often an app may do this, so it is done once per installed version.
      */
     private suspend fun publishPreviews(context: Context) {
+        // Pushed previews need Android 15 (API 35); older versions show the picker's default.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
         val store = context.getSharedPreferences("widget_previews", Context.MODE_PRIVATE)
         val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
         if (store.getLong(PublishedVersionKey, -1) == version) return
