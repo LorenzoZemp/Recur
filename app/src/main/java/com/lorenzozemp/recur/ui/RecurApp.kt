@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lorenzozemp.recur.R
+import com.lorenzozemp.recur.billing.TipEvent
 import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.ui.calendar.CalendarActions
 import com.lorenzozemp.recur.ui.calendar.CalendarScreen
@@ -121,6 +122,7 @@ fun RecurApp(viewModel: RecurViewModel) {
 
     FeedbackHaptics(viewModel)
     UndoSnackbar(state, snackbars, viewModel)
+    TipSnackbar(snackbars, viewModel)
 
     val selectTab: (RecurTab) -> Unit = {
         // Tapping Settings again, or leaving it, returns it to its first screen.
@@ -341,6 +343,7 @@ private fun SettingsDestination(
                         onCurrency = viewModel::setCurrencyCode,
                         onReminders = viewModel::setRemindersEnabled,
                         onDismissSystemSettingsOffer = viewModel::dismissSystemSettingsOffer,
+                        onBuyBeer = viewModel::buyBeer,
                         onOpenPrivacy = {
                             exitDirection = if (isRtl) -1f else 1f
                             onShowPrivacy(true)
@@ -414,6 +417,23 @@ private fun UndoSnackbar(state: RecurUiState, snackbars: SnackbarHostState, view
     LaunchedEffect(deleted.id) {
         val result = snackbars.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.undoExpired()
+    }
+}
+
+/** Thanks the person for a beer. Each purchase is told once, so it is collected rather than held in state. */
+@Composable
+private fun TipSnackbar(snackbars: SnackbarHostState, viewModel: RecurViewModel) {
+    val thanks = stringResource(R.string.tip_thanks)
+    val pending = stringResource(R.string.tip_pending)
+    LaunchedEffect(viewModel) {
+        viewModel.tipMessages.collect { tip ->
+            snackbars.showSnackbar(
+                when (tip) {
+                    TipEvent.Thanks -> thanks
+                    TipEvent.Pending -> pending
+                }
+            )
+        }
     }
 }
 
