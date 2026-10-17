@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -40,6 +41,9 @@ private val details = listOf(
     PrivacyDetail(R.drawable.ic_sports_bar, R.string.privacy_tips_title, R.string.privacy_tips_body),
     PrivacyDetail(R.drawable.ic_delete, R.string.privacy_delete_title, R.string.privacy_delete_body),
 )
+
+// The full policy lives on the web so it can be updated without an app release.
+private const val PRIVACY_POLICY_URL = "https://lorenzomakes.app/recur/privacy"
 
 /** Where Recur keeps data and what it does and doesn't do with it. The only screen pushed from Settings. */
 @Composable
@@ -87,7 +91,7 @@ fun PrivacyScreen(contentPadding: PaddingValues, onBack: () -> Unit, modifier: M
             SegmentGroup {
                 details.forEachIndexed { index, detail ->
                     SegmentRow(
-                        SegmentPosition.of(index, details.size),
+                        SegmentPosition.of(index, details.size + 1),
                         minHeight = RecurDimens.rowSubscription,
                         leadingIcon = detail.icon,
                         // One merged item per detail, so TalkBack reads the title with its explanation.
@@ -105,6 +109,24 @@ fun PrivacyScreen(contentPadding: PaddingValues, onBack: () -> Unit, modifier: M
                             )
                         }
                     }
+                }
+                val uriHandler = LocalUriHandler.current
+                SegmentRow(
+                    SegmentPosition.Last,
+                    leadingIcon = R.drawable.ic_description,
+                    // openUri throws when no app can open web links, which shouldn't crash Privacy.
+                    onClick = { runCatching { uriHandler.openUri(PRIVACY_POLICY_URL) } },
+                ) {
+                    Text(
+                        stringResource(R.string.privacy_policy_link),
+                        style = RecurType.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        painterResource(R.drawable.ic_open_in_new),
+                        contentDescription = stringResource(R.string.privacy_policy_opens_browser),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
