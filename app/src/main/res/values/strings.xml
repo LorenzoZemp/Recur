@@ -134,6 +134,9 @@
     <string name="privacy_tips_body">Tips are handled by Google Play, and Recur never sees your payment details. Google\'s billing tools also send Google technical diagnostics, never your recurring payments.</string>
     <string name="privacy_delete_title">Deleting data</string>
     <string name="privacy_delete_body">Swipe a recurring payment to delete it, or use Delete in its details. Uninstalling Recur removes everything.</string>
+    <string name="privacy_policy_link">Full privacy policy</string>
+    <!-- Read by TalkBack after the row title, so people know they're leaving the app. -->
+    <string name="privacy_policy_opens_browser">Opens in your browser</string>
 
     <!-- Calendar -->
     <string name="calendar_title">Calendar</string>
