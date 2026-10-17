@@ -9,7 +9,7 @@
      <action>Scroll down to the end of the "The details" list</action>
      <action>Verify that the last row of the list is titled "Full privacy policy" and has an open in browser icon</action>
      <action>Tap "Full privacy policy"</action>
-     <action>Verify that a web browser is shown in front of Recur, at the address lorenzomakes.app/recur/privacy</action>
+     <action>Verify that a web browser is shown in front of Recur, at the address lorenzomakes.app/recur-android/privacy</action>
      <action>Press the system Back button</action>
      <action>Verify that Recur's Privacy screen is shown again, with the "Full privacy policy" row</action>
    </actions>
