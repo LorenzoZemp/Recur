@@ -43,7 +43,7 @@ private val details = listOf(
 )
 
 // The full policy lives on the web so it can be updated without an app release.
-private const val PRIVACY_POLICY_URL = "https://lorenzomakes.app/recur/privacy"
+private const val PRIVACY_POLICY_URL = "https://lorenzomakes.app/recur-android/privacy"
 
 /** Where Recur keeps data and what it does and doesn't do with it. The only screen pushed from Settings. */
 @Composable
