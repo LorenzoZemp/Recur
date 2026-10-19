@@ -123,7 +123,8 @@ class PaymentsWidget : GlanceAppWidget() {
         val colors = LocalWidgetColors.current
         Column(modifier = modifier.fillMaxHeight()) {
             WidgetText(context.getString(R.string.widget_upcoming), 12f, colors.dim, cut = Cut.Emphasis)
-            Spacer(GlanceModifier.height(GroupGap / 2))
+            // A full gap, so a row cut off mid-scroll sits clearly apart from the label.
+            Spacer(GlanceModifier.height(GroupGap))
             if (payments.isEmpty()) {
                 // Only free subscriptions: there is a list, but nothing to pay.
                 WidgetText(context.getString(R.string.widget_no_upcoming), 12f, colors.ink, maxWidth = width, maxLines = 2)
