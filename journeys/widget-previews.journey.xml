@@ -1,0 +1,21 @@
+<journey name="Widget previews in the picker">
+   <description>
+      Start state: Recur freshly installed and never opened (`adb uninstall com.lorenzozemp.recur`, then install).
+      Before Recur has ever run, the widget picker still shows a picture of each real widget rather than the app icon.
+      Launchers list the widgets in different orders, so each step scrolls to the widget it checks.
+   </description>
+   <actions>
+     <action>Touch and hold an empty part of the home screen, then tap "Widgets"</action>
+     <action>Search the widget list for "Recur" and tap the Recur result to expand it</action>
+     <action>Scroll the list until the widget labelled "Payments" and its preview are fully in view</action>
+     <action>Verify that the Payments preview shows "Left this month" and an amount of money, not the Recur app icon</action>
+     <action>Scroll the list until the widget labelled "Arch" and its preview are fully in view</action>
+     <action>Verify that the Arch preview is an arch shape showing "Left this month" and an amount of money</action>
+     <action>Scroll the list until the widget labelled "Clover" and its preview are fully in view</action>
+     <action>Verify that the Clover preview is a clover shape showing a number above "payments left"</action>
+     <action>Scroll the list until the widget labelled "Payments pill" and its preview are fully in view</action>
+     <action>Verify that the Payments pill preview is a pill shape showing an amount of money and an add button</action>
+     <action>Scroll the list until the widget labelled "Calendar" and its preview are fully in view</action>
+     <action>Verify that the Calendar preview shows a month of days and a footer with a payment and its amount</action>
+   </actions>
+</journey>

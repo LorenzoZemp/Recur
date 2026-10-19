@@ -10,6 +10,10 @@
         <receiver
             android:name=".DebugPinWidgetReceiver"
             android:exported="true" />
+        <!-- Debug builds only: draws the widget previews used as the picker's fallback pictures. -->
+        <activity
+            android:name=".DebugRenderPreviewsActivity"
+            android:exported="true" />
     </application>
 
 </manifest>

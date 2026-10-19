@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget picker's picture on Android 12 to 14, and on newer versions
+     until Recur has been opened once. It is a drawing of the real widget, made
+     with DebugRenderPreviewsActivity; redraw it when the widget's look changes. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitCenter"
+    android:src="@drawable/widget_preview_payments" />

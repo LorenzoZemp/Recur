@@ -125,7 +125,8 @@ internal fun previewWidgetSource(context: Context): WidgetSource {
         startDate = today.plusDays(daysAway).minusMonths(1),
     )
     val subscriptions = listOf(
-        sample("Netflix", "🎬", 22.99, daysAway = 1),
+        // Due today, so the calendar's footer shows a payment rather than "Nothing due".
+        sample("Netflix", "🎬", 22.99, daysAway = 0),
         sample("Spotify", "🎧", 13.99, daysAway = 4),
         sample("iCloud+", "☁️", 4.49, daysAway = 7),
         sample("Gym", "🏋️", 45.94, daysAway = 13),
