@@ -23,7 +23,8 @@ import java.time.LocalTime
  * `--ei reminderInMinutes 2` to add a subscription due today whose reminder
  * is that many minutes away, for checking notifications, or
  * `--ez endDates true` to add a loan that has ended and a course with three
- * weekly payments left.
+ * weekly payments left, or `--ez showcase true` for a fuller, more varied
+ * list (rent, bills and subscriptions) used for Play Store screenshots.
  */
 class DebugSeedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -31,7 +32,10 @@ class DebugSeedReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             repository.all().forEach { repository.delete(it.id) }
-            if (!intent.getBooleanExtra("clear", false)) samples.forEach { repository.save(it) }
+            if (!intent.getBooleanExtra("clear", false)) {
+                val list = if (intent.getBooleanExtra("showcase", false)) showcase() else samples
+                list.forEach { repository.save(it) }
+            }
             val minutes = intent.getIntExtra("reminderInMinutes", -1)
             if (minutes >= 0) {
                 val time = LocalTime.now().plusMinutes(minutes.toLong())
@@ -70,4 +74,23 @@ class DebugSeedReceiver : BroadcastReceiver() {
         Subscription(name = "Game Pass", frequency = PaymentFrequency.Monthly, emoji = "🎮", price = 15.95, startDate = LocalDate.of(2026, 6, 21)),
         Subscription(name = "The Paper", frequency = PaymentFrequency.Monthly, emoji = "📰", price = 9.99, startDate = LocalDate.of(2026, 1, 26)),
     )
+
+    // Dates are relative to today so the store screenshots always show a
+    // busy, current-looking month whenever they are retaken.
+    private fun showcase(): List<Subscription> {
+        val today = LocalDate.now()
+        fun day(offset: Long) = today.plusDays(offset).minusMonths(6)
+        return listOf(
+            Subscription(name = "Rent", frequency = PaymentFrequency.Monthly, emoji = "🏠", price = 1850.0, startDate = day(3)),
+            Subscription(name = "Spotify", frequency = PaymentFrequency.Monthly, emoji = "🎵", price = 13.99, startDate = day(1)),
+            Subscription(name = "Phone plan", frequency = PaymentFrequency.Monthly, emoji = "📱", price = 45.0, startDate = day(6)),
+            Subscription(name = "Gym", frequency = PaymentFrequency.Fortnightly, emoji = "🏋️", price = 34.9, startDate = today.minusWeeks(10).plusDays(2)),
+            Subscription(name = "Netflix", frequency = PaymentFrequency.Monthly, emoji = "🎬", price = 22.99, startDate = day(9)),
+            Subscription(name = "Electricity", frequency = PaymentFrequency.Quarterly, emoji = "⚡", price = 286.4, startDate = day(12)),
+            Subscription(name = "iCloud+", frequency = PaymentFrequency.Monthly, emoji = "☁️", price = 4.49, startDate = day(15)),
+            Subscription(name = "Car insurance", frequency = PaymentFrequency.Yearly, emoji = "🚗", price = 912.0, startDate = today.plusDays(19).minusYears(1)),
+            Subscription(name = "Game Pass", frequency = PaymentFrequency.Monthly, emoji = "🎮", price = 15.95, startDate = day(21)),
+            Subscription(name = "Internet", frequency = PaymentFrequency.Monthly, emoji = "🌐", price = 89.0, startDate = day(24)),
+        )
+    }
 }
