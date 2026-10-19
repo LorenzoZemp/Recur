@@ -2,6 +2,8 @@
 <!-- One row tall. Two, three and four cells wide each show a little more. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/glance_default_loading_layout"
+    android:previewLayout="@layout/widget_preview_pill"
+    android:previewImage="@drawable/widget_preview_pill"
     android:description="@string/widget_pill_description"
     android:minWidth="109dp"
     android:minHeight="56dp"

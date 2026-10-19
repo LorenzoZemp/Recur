@@ -11,7 +11,7 @@ Used by `/verify`. Commands for start states, foldables and widgets are in the R
 - **Devices** (one at a time):
   - Phone: `Pixel_API_34`. Use it for every journey unless it names a foldable.
   - Foldable / large screen: `Resizable_Experimental`, with `adb emu resize-display 1` for the unfolded size and `adb emu fold` / `unfold`.
-- **Start states:** each journey's `<description>` names one. Empty app → `DebugSeedReceiver --ez clear true`; six samples → `DebugSeedReceiver`; end dates → `--ez endDates true`; reminder due → `--ei reminderInMinutes 4`; never asked about notifications → `adb shell pm clear com.lorenzozemp.recur`; widgets → `DebugPinWidgetReceiver --es widget <Payments|Pill|Arch|Clover|Calendar>`.
+- **Start states:** each journey's `<description>` names one. Empty app → `DebugSeedReceiver --ez clear true`; six samples → `DebugSeedReceiver`; end dates → `--ez endDates true`; reminder due → `--ei reminderInMinutes 4`; never asked about notifications → `adb shell pm clear com.lorenzozemp.recur`; never opened → `adb uninstall com.lorenzozemp.recur`, then install; widgets → `DebugPinWidgetReceiver --es widget <Payments|Pill|Arch|Clover|Calendar>`.
 - **Slow journey:** `reminder-notification` can take up to ten minutes (inexact alarms). Only run it when `reminders/` changed or at release level.
 - **Results:** `../journey-results-<YYYY-MM-DD>/` (add a suffix such as `-2` if today's folder exists).
 - **No Compose previews**, so skip the preview step.

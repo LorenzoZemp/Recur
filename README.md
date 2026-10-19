@@ -88,7 +88,19 @@ The home-screen widgets have journeys too (`journeys/widget-*.journey.xml`). Eac
 adb shell am broadcast -n com.lorenzozemp.recur/.DebugPinWidgetReceiver --es widget Payments
 ```
 
-Pressing Home afterwards lands on the first home page; the new widget is usually on the next one.
+Pressing Home afterwards lands on the first home page; the new widget is usually on the next one. `widget-previews` is the exception: it starts from a fresh install that has never been opened.
+
+#### Picker previews
+
+On Android 15 and later, Recur sends the widget picker a live picture of each widget, and sends it again whenever Android has dropped it. Android 14, and newer versions before Recur's first launch, show fixed pictures from `res/drawable-nodpi` and `res/drawable-night-nodpi` instead. When a widget's look changes, redraw them on the Pixel emulator (3x density) and copy them back in as lossless WebP:
+
+```bash
+adb shell am start -W -n com.lorenzozemp.recur/.DebugRenderPreviewsActivity
+# Wait for "RecurPreviews: done" in logcat, then
+adb pull /sdcard/Android/data/com.lorenzozemp.recur/files/previews
+for f in previews/light/*.png; do cwebp -lossless -exact "$f" -o app/src/main/res/drawable-nodpi/$(basename "$f" .png).webp; done
+for f in previews/dark/*.png; do cwebp -lossless -exact "$f" -o app/src/main/res/drawable-night-nodpi/$(basename "$f" .png).webp; done
+```
 
 From a terminal without a system Java, point Gradle at Android Studio's:
 

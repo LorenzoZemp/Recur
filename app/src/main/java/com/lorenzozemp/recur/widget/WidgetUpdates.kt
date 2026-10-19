@@ -2,6 +2,8 @@ package com.lorenzozemp.recur.widget
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -31,34 +33,43 @@ object RecurWidgets {
     private val widgets = listOf(PaymentsWidget(), PillWidget(), ArchWidget(), CloverWidget(), CalendarWidget())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** Redraws every placed widget, and books tomorrow's redraw if there are any. */
+    /**
+     * Redraws every placed widget, books tomorrow's redraw if there are any,
+     * and puts back any picker previews Android has dropped.
+     */
     suspend fun updateAll(context: Context) {
         val app = context.applicationContext
         val manager = GlanceAppWidgetManager(app)
         val hasWidgets = widgets.any { manager.getGlanceIds(it.javaClass).isNotEmpty() }
         if (hasWidgets) widgets.forEach { it.updateAll(app) }
         scheduleMidnightUpdate(app, enabled = hasWidgets)
+        publishPreviews(app)
     }
 
     /**
-     * Gives the widget picker a real picture of each widget. Android limits
-     * how often an app may do this, so it is done once per installed version.
+     * Gives the widget picker a live picture of each widget, drawn by the
+     * widget's own code. Until this has happened, the picker shows the
+     * fallback pictures set in each widget's `res/xml` file instead.
+     *
+     * Android quietly forgets these pictures whenever it reloads Recur's
+     * widget list, which happens around the first launch after an install
+     * or update. So every redraw asks which widgets have lost theirs and
+     * sends only those, which keeps well under Android's rate limit.
      */
     private suspend fun publishPreviews(context: Context) {
-        // Pushed previews need Android 15 (API 35); older versions show the picker's default.
+        // Pushed previews need Android 15 (API 35); older versions only have the fallbacks.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
-        val store = context.getSharedPreferences("widget_previews", Context.MODE_PRIVATE)
-        val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
-        if (store.getLong(PublishedVersionKey, -1) == version) return
+        val missing = AppWidgetManager.getInstance(context)
+            .getInstalledProvidersForPackage(context.packageName, null)
+            .filter { it.generatedPreviewCategories and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN == 0 }
+            .map { it.provider.className }
         val manager = GlanceAppWidgetManager(context)
-        // Android may refuse when asked too often; if so, try again next launch.
-        val published = runCatching {
-            receivers.all { manager.setWidgetPreviews(it) == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS }
-        }.getOrDefault(false)
-        if (published) store.edit().putLong(PublishedVersionKey, version).apply()
+        receivers.filter { it.java.name in missing }.forEach {
+            // Android may refuse when asked too often; the next launch tries again.
+            runCatching { manager.setWidgetPreviews(it) }
+        }
     }
 
-    private const val PublishedVersionKey = "published_version"
     private val receivers = listOf(
         PaymentsWidgetReceiver::class, PillWidgetReceiver::class, ArchWidgetReceiver::class,
         CloverWidgetReceiver::class, CalendarWidgetReceiver::class,
@@ -69,7 +80,6 @@ object RecurWidgets {
      * Recur itself changes that data, so this catches every change.
      */
     fun keepCurrent(context: Context, container: AppContainer) {
-        scope.launch { publishPreviews(context.applicationContext) }
         scope.launch {
             combine(
                 container.repository.subscriptions,
