@@ -14,7 +14,7 @@ android {
         applicationId = "com.lorenzozemp.recur"
         minSdk = 34
         targetSdk = 37
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
 
     }
