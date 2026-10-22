@@ -114,6 +114,27 @@ data class SubscriptionDraft(
         }
 
         /**
+         * Refuses an edit that gives the price more decimals than its currency
+         * has, so yen takes no decimal point and dollars stop at cents. Returns
+         * [typed] when it fits, otherwise [previous], as if the key did nothing.
+         *
+         * A price saved before the currency changed can already have too many.
+         * That one can still be shortened, just not lengthened.
+         */
+        fun limitPriceDecimals(previous: String, typed: String, locale: Locale, fractionDigits: Int): String {
+            val separator = DecimalFormatSymbols.getInstance(locale).decimalSeparator
+            // How many characters go past what the currency allows. Without decimals, the separator itself is one.
+            fun excess(text: String): Int {
+                val at = text.indexOf(separator)
+                if (at < 0) return 0
+                val decimals = text.length - at - 1
+                return if (fractionDigits <= 0) decimals + 1 else maxOf(0, decimals - fractionDigits)
+            }
+            val over = excess(typed)
+            return if (over == 0 || over <= excess(previous)) typed else previous
+        }
+
+        /**
          * Turns pasted text into a single line and trims it to the length
          * limit without cutting an emoji or accented letter in half.
          */

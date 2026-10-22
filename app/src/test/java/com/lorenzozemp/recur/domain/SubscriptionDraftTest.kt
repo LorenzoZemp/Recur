@@ -50,6 +50,29 @@ class SubscriptionDraftTest {
         assertEquals(1234.5, SubscriptionDraft.parsePrice("1 234,5", Locale.FRANCE))
     }
 
+    /** The price field refuses decimals the currency doesn't have. */
+    @Test fun priceDecimalsFollowTheCurrency() {
+        val limit = { previous: String, typed: String, digits: Int, locale: Locale ->
+            SubscriptionDraft.limitPriceDecimals(previous, typed, locale, digits)
+        }
+        // Yen: no decimal point, wherever it's typed or pasted. Grouping still works.
+        assertEquals("1500", limit("1500", "1500.", 0, locale))
+        assertEquals("1500", limit("1500", "15.00", 0, locale))
+        assertEquals("", limit("", "1500.50", 0, locale))
+        assertEquals("1,500", limit("1,500", "1,500", 0, locale))
+        assertEquals("1.500", limit("1.50", "1.500", 0, Locale.GERMANY))
+        assertEquals("1.500", limit("1.500", "1.500,", 0, Locale.GERMANY))
+        // Dollars stop at cents.
+        assertEquals("9.99", limit("9.99", "9.999", 2, locale))
+        assertEquals("9.99", limit("9.99", "9.599", 2, locale))
+        assertEquals("9.9", limit("9.", "9.9", 2, locale))
+        assertEquals("9,99", limit("9,9", "9,99", 2, Locale.GERMANY))
+        // Saved as 1500.5 before the currency became yen: it can shrink, not grow.
+        assertEquals("150.5", limit("1500.5", "150.5", 0, locale))
+        assertEquals("1500.", limit("1500.5", "1500.", 0, locale))
+        assertEquals("1500.5", limit("1500.5", "1500.55", 0, locale))
+    }
+
     @Test fun editDraftSeedsAndValidatesReminderSettings() {
         val subscription = testSubscription(
             name = "Example", price = 9.99, startDate = start,

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.absolutePadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -154,6 +153,11 @@ fun RecurApp(viewModel: RecurViewModel) {
             // The upright pill stands beside the content. Lying down, lists scroll
             // under it, so their last row needs room to clear it.
             val bottomClearance = if (upright) navigationBarHeight else toolbarBottom + RecurDimens.toolbar
+            // Content sits in a centred column no wider than is comfortable to read.
+            // The screens themselves span the whole width and take the margins as
+            // padding, so their scrolling, and anything sliding sideways like a
+            // swiped row, reaches the edge of the screen rather than the column.
+            val margin = ((availableWidth - lane - RecurDimens.contentMaxWidth) / 2).coerceAtLeast(0.dp)
 
             Box(
                 Modifier
@@ -161,35 +165,36 @@ fun RecurApp(viewModel: RecurViewModel) {
                     .statusBarsPadding()
                     .windowInsetsPadding(sideInsets)
                     .absolutePadding(left = if (onLeft) lane else 0.dp, right = if (onLeft) 0.dp else lane),
-                contentAlignment = Alignment.TopCenter,
             ) {
-                // A column of content no wider than is comfortable to read.
-                Box(Modifier.widthIn(max = RecurDimens.contentMaxWidth).fillMaxHeight()) {
-                    TabContent(
-                        tab = tab,
-                        state = state,
-                        viewModel = viewModel,
-                        listPadding = PaddingValues(bottom = bottomClearance + RecurDimens.space8),
-                        showPrivacy = showPrivacy,
-                        onShowPrivacy = { showPrivacy = it },
-                        showEndedPayments = showEndedPayments,
-                        onShowEndedPayments = { showEndedPayments = it },
+                TabContent(
+                    tab = tab,
+                    state = state,
+                    viewModel = viewModel,
+                    listPadding = PaddingValues(
+                        start = margin,
+                        end = margin,
+                        bottom = bottomClearance + RecurDimens.space8,
+                    ),
+                    showPrivacy = showPrivacy,
+                    onShowPrivacy = { showPrivacy = it },
+                    showEndedPayments = showEndedPayments,
+                    onShowEndedPayments = { showEndedPayments = it },
+                )
+                SnackbarHost(
+                    hostState = snackbars,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = RecurDimens.contentMaxWidth)
+                        .padding(horizontal = RecurDimens.space3)
+                        .padding(bottom = bottomClearance + if (upright) RecurDimens.space5 else RecurDimens.space3),
+                ) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = MaterialTheme.colorScheme.inverseSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        actionColor = MaterialTheme.colorScheme.inversePrimary,
                     )
-                    SnackbarHost(
-                        hostState = snackbars,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = RecurDimens.space3)
-                            .padding(bottom = bottomClearance + if (upright) RecurDimens.space5 else RecurDimens.space3),
-                    ) { data ->
-                        Snackbar(
-                            snackbarData = data,
-                            shape = RoundedCornerShape(12.dp),
-                            containerColor = MaterialTheme.colorScheme.inverseSurface,
-                            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                            actionColor = MaterialTheme.colorScheme.inversePrimary,
-                        )
-                    }
                 }
             }
 

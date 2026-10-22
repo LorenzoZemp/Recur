@@ -104,6 +104,13 @@ class MoneyFormatter(private val locale: Locale, chosenCode: String? = null) {
     val pricePlaceholder: String
         get() = SubscriptionDraft.pricePlaceholder(locale, currency.defaultFractionDigits)
 
+    /** False for currencies without cents, such as yen and won. */
+    val hasDecimals: Boolean get() = currency.defaultFractionDigits > 0
+
+    /** Keeps typing in the price field to this currency's decimals. See [SubscriptionDraft.limitPriceDecimals]. */
+    fun limitPriceDecimals(previous: String, typed: String): String =
+        SubscriptionDraft.limitPriceDecimals(previous, typed, locale, currency.defaultFractionDigits)
+
     private fun currencyFormat(fractionDigits: Int): NumberFormat {
         val format = NumberFormat.getCurrencyInstance(locale)
         format.currency = currency
