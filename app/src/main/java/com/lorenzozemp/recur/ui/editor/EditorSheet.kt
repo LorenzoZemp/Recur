@@ -197,7 +197,7 @@ fun EditorSheetContent(
                 DraftTextField(
                     value = draft.name,
                     onValueChange = actions.onName,
-                    tidy = SubscriptionDraft::sanitizeNameInput,
+                    tidy = { _, typed -> SubscriptionDraft.sanitizeNameInput(typed) },
                     label = stringResource(R.string.editor_name),
                     placeholder = "Netflix",
                     keyboardOptions = KeyboardOptions(
@@ -220,7 +220,13 @@ fun EditorSheetContent(
                         label = priceLabel,
                         placeholder = state.money.pricePlaceholder,
                         tabular = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        tidy = state.money::limitPriceDecimals,
+                        // Yen and won ask for a whole-number keypad. Gboard still shows a
+                        // decimal key there, which is why tidy refuses it as well.
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (state.money.hasDecimals) KeyboardType.Decimal else KeyboardType.Number,
+                            imeAction = ImeAction.Done,
+                        ),
                         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                         modifier = Modifier.weight(1f),
                     )
@@ -372,7 +378,8 @@ private fun DraftTextField(
     keyboardActions: KeyboardActions,
     modifier: Modifier = Modifier,
     tabular: Boolean = false,
-    tidy: (String) -> String = { it },
+    /** Gets the text before and after an edit and returns what to show; returning the before text refuses the edit. */
+    tidy: (previous: String, typed: String) -> String = { _, typed -> typed },
 ) {
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     // Typed text reaches the draft and comes back a frame later. Until then
@@ -399,8 +406,13 @@ private fun DraftTextField(
         value = field,
         onValueChange = {
             // Tidy here, before the text is shown, so the draft never has to correct the field.
-            val tidied = tidy(it.text)
-            val next = if (tidied == it.text) it else TextFieldValue(tidied, TextRange(tidied.length))
+            val tidied = tidy(field.text, it.text)
+            val next = when (tidied) {
+                it.text -> it
+                // Refused, so the field stays exactly as it was, cursor included.
+                field.text -> field
+                else -> TextFieldValue(tidied, TextRange(tidied.length))
+            }
             val changed = next.text != field.text
             field = next
             if (changed) {
