@@ -43,6 +43,8 @@ Unit tests cover the logic: billing dates, analytics, the calendar, reminders, s
 ./gradlew :app:testDebugUnitTest
 ```
 
+GitHub Actions runs those tests, lint and a release build on every pull request and every push to `main` (`.github/workflows/ci.yml`).
+
 The screens have no written UI tests. They are checked with [Journeys](https://developer.android.com/tools/agents/android-cli/journeys): plain-language scripts in `journeys/` that an AI agent carries out on an emulator using [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android run`, `android layout`, `android screen`).
 
 Each journey names its start state. With a debug build installed, set it with:
