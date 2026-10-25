@@ -1,0 +1,50 @@
+# Builds Recur and runs its checks on every pull request and every push to
+# main. The result shows as a green tick or red cross next to the commit.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch makes an older run pointless, so stop it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tests, lint and release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Android Studio bundles JDK 21, so CI uses the same.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Caches Gradle's downloads between runs so later runs are quicker.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Lint
+        run: ./gradlew :app:lintDebug
+
+      # The same shrunk build the Play Store gets, minus signing. A missing
+      # keep rule once made this crash on launch while debug builds were fine.
+      - name: Release build
+        run: ./gradlew :app:assembleRelease
+
+      # Kept for a week so a failure can be read without rerunning it.
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: app/build/reports/
+          retention-days: 7
