@@ -3,6 +3,7 @@ package com.lorenzozemp.recur.ui.paper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -13,7 +14,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,10 +67,15 @@ fun <T> MenuValue(
             Text(selectedTitle, style = RecurType.titleMedium, color = colors.primary)
             Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null, tint = colors.primary)
         }
+        // Glass in its own window: nothing behind it can blur, so the tint is solid, but it keeps
+        // the lit hairline and soft shadow of the rest of the control layer.
+        val glass = GlassDefaults.style(opaque = true)
         DropdownMenu(
             expanded = isOpen,
             onDismissRequest = { isOpen = false },
-            containerColor = colors.surfaceContainerHigh,
+            shape = MaterialTheme.shapes.large,
+            containerColor = glass.tint,
+            border = glassBorder(glass.hairlineColor),
         ) {
             for (option in options) {
                 DropdownMenuItem(
@@ -101,4 +109,34 @@ fun RecurSwitch(
             { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
         } else null,
     )
+}
+
+/**
+ * A snackbar as glass, floating above the toolbar. Material's own Snackbar draws a fixed shadow
+ * that would show through the glass as a grey smudge, so this lays out the same pieces itself.
+ */
+@Composable
+fun GlassSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .glass(LocalGlassState.current, GlassDefaults.style(), shape)
+            .heightIn(min = 48.dp)
+            .padding(start = RecurDimens.space4, end = RecurDimens.space2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            data.visuals.message,
+            modifier = Modifier.weight(1f).padding(vertical = 14.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurface,
+        )
+        data.visuals.actionLabel?.let { action ->
+            TextButton(onClick = data::performAction) {
+                Text(action, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+            }
+        }
+    }
 }

@@ -77,6 +77,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.lorenzozemp.recur.ui.paper.BackdropDefaults
+import com.lorenzozemp.recur.ui.paper.BlurBehindWindow
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.BillingSchedule
 import com.lorenzozemp.recur.domain.PaymentFrequency
@@ -460,6 +462,7 @@ private fun StartDateValue(date: LocalDate, dates: DateFormats, onChange: (Local
         },
         dismissButton = { TextButton(onClick = { isOpen = false }) { Text(stringResource(R.string.action_cancel)) } },
     ) {
+        BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
         DatePicker(state = picker)
     }
 }
@@ -517,6 +520,7 @@ private fun EndDateValue(
             }
         },
     ) {
+        BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
         DatePicker(state = picker)
     }
 }
@@ -571,7 +575,10 @@ private fun ValueButton(text: String, label: String, enabled: Boolean = true, on
 fun DiscardChangesDialog(onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepEditing,
-        title = { Text(stringResource(R.string.editor_discard_title)) },
+        title = {
+            BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
+            Text(stringResource(R.string.editor_discard_title))
+        },
         text = { Text(stringResource(R.string.editor_discard_message)) },
         confirmButton = {
             TextButton(

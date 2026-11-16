@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
@@ -67,11 +68,11 @@ fun CalendarScreen(
     contentPadding: PaddingValues,
     actions: CalendarActions,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val calendar = state.calendar
     val snapshot = calendar.snapshot
     val dates = remember(state.environment.locale) { DateFormats(state.environment.locale) }
-    val listState = rememberLazyListState()
     val paymentDays = snapshot.paymentDays
 
     // Counts taps on Today. Scrolling from an effect, rather than from the tap,

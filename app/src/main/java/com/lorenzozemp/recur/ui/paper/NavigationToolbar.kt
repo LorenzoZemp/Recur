@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -175,9 +176,11 @@ private fun HorizontalToolbar(
         if (addFirst) addButton(Modifier.padding(end = RecurDimens.space3))
         HorizontalFloatingToolbar(
             expanded = true,
+            modifier = Modifier.toolbarGlass(),
             colors = toolbarColors(),
             contentPadding = PaddingValues(horizontal = RecurDimens.space3),
-            expandedShadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
+            // The glass casts its own faint shadow, away from the light.
+            expandedShadowElevation = 0.dp,
         ) {
             for (tab in RecurTab.entries) {
                 val enabled = hasSubscriptions || !tab.needsSubscriptions
@@ -205,9 +208,10 @@ private fun VerticalToolbar(
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         VerticalFloatingToolbar(
             expanded = true,
+            modifier = Modifier.toolbarGlass(),
             colors = toolbarColors(),
             contentPadding = PaddingValues(vertical = RecurDimens.space3),
-            expandedShadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
+            expandedShadowElevation = 0.dp,
         ) {
             for (tab in RecurTab.entries) {
                 val enabled = hasSubscriptions || !tab.needsSubscriptions
@@ -227,12 +231,16 @@ private fun VerticalToolbar(
     }
 }
 
+// The container is see-through so the glass behind it shows; the toolbar is a pill at any size.
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun toolbarColors() = FloatingToolbarDefaults.standardFloatingToolbarColors(
-    toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    toolbarContainerColor = Color.Transparent,
     toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
 )
+
+@Composable
+private fun Modifier.toolbarGlass() = glass(LocalGlassState.current, GlassDefaults.style(), CircleShape)
 
 /**
  * One destination in the toolbar. The selected one grows a tonal pill: wider
@@ -341,8 +349,8 @@ private fun ToolbarDestination(
 private val UprightSelectedHeight = 56.dp
 
 /**
- * The add button, docked to the toolbar. It swells into a six-sided cookie
- * while pressed.
+ * The add button, docked to the toolbar: primary-tinted glass that swells into
+ * a six-sided cookie while pressed.
  */
 @Composable
 fun AddFab(onAdd: () -> Unit, modifier: Modifier = Modifier) {
@@ -363,15 +371,19 @@ fun AddFab(onAdd: () -> Unit, modifier: Modifier = Modifier) {
             }
         }
     }
+    val colors = MaterialTheme.colorScheme
+    val shape = CookieMorphShape(morph.value)
     FloatingActionButton(
         onClick = {
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
             onAdd()
         },
-        modifier = modifier,
-        shape = CookieMorphShape(morph.value),
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
+        // Glass tinted with the primary container. Its blur and hairline follow the cookie as it forms.
+        modifier = modifier.glass(LocalGlassState.current, GlassDefaults.style(tint = colors.primaryContainer), shape),
+        shape = shape,
+        containerColor = Color.Transparent,
+        contentColor = colors.onPrimaryContainer,
+        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
         interactionSource = interactions,
     ) {
         Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.action_add_subscription))

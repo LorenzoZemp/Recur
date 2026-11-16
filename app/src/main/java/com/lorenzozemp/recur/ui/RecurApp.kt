@@ -4,6 +4,11 @@ import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.absolutePadding
@@ -34,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Color
@@ -58,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import android.content.pm.PackageManager
 import androidx.compose.ui.platform.LocalConfiguration
@@ -89,6 +94,18 @@ import com.lorenzozemp.recur.ui.settings.PrivacyScreen
 import com.lorenzozemp.recur.ui.settings.SettingsActions
 import com.lorenzozemp.recur.ui.settings.SettingsScreen
 import com.lorenzozemp.recur.ui.spending.SpendingScreen
+import com.lorenzozemp.recur.ui.paper.BackdropDefaults
+import com.lorenzozemp.recur.ui.paper.BlurBehindWindow
+import com.lorenzozemp.recur.ui.paper.GlassDefaults
+import com.lorenzozemp.recur.ui.paper.GlassRim
+import com.lorenzozemp.recur.ui.paper.GlassSnackbar
+import com.lorenzozemp.recur.ui.paper.glassHairline
+import com.lorenzozemp.recur.ui.paper.LocalGlassState
+import com.lorenzozemp.recur.ui.paper.TopEdge
+import com.lorenzozemp.recur.ui.paper.TopEdgeState
+import com.lorenzozemp.recur.ui.paper.glassContent
+import com.lorenzozemp.recur.ui.paper.paper
+import com.lorenzozemp.recur.ui.paper.rememberGlassState
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import kotlinx.coroutines.launch
 
@@ -130,8 +147,15 @@ fun RecurApp(viewModel: RecurViewModel) {
     }
     val navigationLabel = stringResource(R.string.main_navigation)
     val navigationBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    PaperScreen(showTexture = !state.preferences.useWallpaperColors) {
+    val glass = rememberGlassState()
+    val topEdge = remember { TopEdgeState() }
+
+    CompositionLocalProvider(
+        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        LocalGlassState provides glass,
+    ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Phones keep the pill centred. Tablets, unfolded phones and landscape
             // move it into a bottom corner, and stand it on end when on their side.
@@ -159,10 +183,14 @@ fun RecurApp(viewModel: RecurViewModel) {
             // swiped row, reaches the edge of the screen rather than the column.
             val margin = ((availableWidth - lane - RecurDimens.contentMaxWidth) / 2).coerceAtLeast(0.dp)
 
+            // The paper is what the glass blurs, so the floating controls sit outside it.
+            // Content runs up under the status bar, where the top edge frosts it.
             Box(
                 Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
+                    // The source must hold the paper itself, or the blur turns see-through.
+                    .glassContent(glass)
+                    .paper(showTexture = !state.preferences.useWallpaperColors)
                     .windowInsetsPadding(sideInsets)
                     .absolutePadding(left = if (onLeft) lane else 0.dp, right = if (onLeft) 0.dp else lane),
             ) {
@@ -170,8 +198,10 @@ fun RecurApp(viewModel: RecurViewModel) {
                     tab = tab,
                     state = state,
                     viewModel = viewModel,
+                    topEdge = topEdge,
                     listPadding = PaddingValues(
                         start = margin,
+                        top = statusBarHeight,
                         end = margin,
                         bottom = bottomClearance + RecurDimens.space8,
                     ),
@@ -180,6 +210,16 @@ fun RecurApp(viewModel: RecurViewModel) {
                     showEndedPayments = showEndedPayments,
                     onShowEndedPayments = { showEndedPayments = it },
                 )
+            }
+
+            TopEdge(scrolled = topEdge.scrolled, modifier = Modifier.align(Alignment.TopCenter))
+
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(sideInsets)
+                    .absolutePadding(left = if (onLeft) lane else 0.dp, right = if (onLeft) 0.dp else lane),
+            ) {
                 SnackbarHost(
                     hostState = snackbars,
                     modifier = Modifier
@@ -188,13 +228,7 @@ fun RecurApp(viewModel: RecurViewModel) {
                         .padding(horizontal = RecurDimens.space3)
                         .padding(bottom = bottomClearance + if (upright) RecurDimens.space5 else RecurDimens.space3),
                 ) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        shape = RoundedCornerShape(12.dp),
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                        actionColor = MaterialTheme.colorScheme.inversePrimary,
-                    )
+                    GlassSnackbar(data)
                 }
             }
 
@@ -232,14 +266,17 @@ private fun TabContent(
     tab: RecurTab,
     state: RecurUiState,
     viewModel: RecurViewModel,
+    topEdge: TopEdgeState,
     listPadding: PaddingValues,
     showPrivacy: Boolean,
     onShowPrivacy: (Boolean) -> Unit,
     showEndedPayments: Boolean,
     onShowEndedPayments: (Boolean) -> Unit,
 ) {
+    // Each screen scrolls its own list; the top edge frosts once it moves.
     when (tab) {
         RecurTab.Home -> HomeScreen(
+            listState = rememberLazyListState().also { if (state.isEmpty) topEdge.followNothing() else topEdge.follow(it) },
             state = state,
             contentPadding = listPadding,
             onOpen = viewModel::presentDetail,
@@ -249,6 +286,7 @@ private fun TabContent(
             onShowEndedChange = onShowEndedPayments,
         )
         RecurTab.Spending -> SpendingScreen(
+            listState = rememberLazyListState().also { topEdge.follow(it) },
             state = state,
             contentPadding = listPadding,
             onOpen = viewModel::presentDetail,
@@ -256,11 +294,13 @@ private fun TabContent(
         RecurTab.Settings -> SettingsDestination(
             state = state,
             viewModel = viewModel,
+            topEdge = topEdge,
             listPadding = listPadding,
             showPrivacy = showPrivacy,
             onShowPrivacy = onShowPrivacy,
         )
         RecurTab.Calendar -> CalendarScreen(
+            listState = rememberLazyListState().also { topEdge.follow(it) },
             state = state,
             contentPadding = listPadding,
             actions = CalendarActions(
@@ -286,6 +326,7 @@ private fun TabContent(
 private fun SettingsDestination(
     state: RecurUiState,
     viewModel: RecurViewModel,
+    topEdge: TopEdgeState,
     listPadding: PaddingValues,
     showPrivacy: Boolean,
     onShowPrivacy: (Boolean) -> Unit,
@@ -334,7 +375,10 @@ private fun SettingsDestination(
                     smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
                     hasHinge = context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
                 )
+                val scroll = rememberScrollState()
+                if (!showPrivacy) topEdge.follow(scroll)
                 SettingsScreen(
+                    scrollState = scroll,
                     state = state,
                     contentPadding = listPadding,
                     showToolbarSide = showToolbarSide,
@@ -382,7 +426,10 @@ private fun SettingsDestination(
                         )
                     },
             ) {
+                val scroll = rememberScrollState()
+                if (showPrivacy) topEdge.follow(scroll)
                 PrivacyScreen(
+                    scrollState = scroll,
                     contentPadding = listPadding,
                     onBack = {
                         exitDirection = if (isRtl) -1f else 1f
@@ -445,6 +492,10 @@ private fun TipSnackbar(snackbars: SnackbarHostState, viewModel: RecurViewModel)
 /**
  * A bottom sheet with the app's corners and drag handle.
  *
+ * A [fullHeight] sheet is solid paper over a blurred, dimmed backdrop. A part-height sheet is
+ * glass: it can't blur the app from its own window, so its tint is solid, but it keeps glass's
+ * lit top edge and sits over the dim without the blur.
+ *
  * With [underNavigationBar] the content runs down behind the gesture bar
  * instead of stopping above it, so a scrolling list isn't cut off short of
  * the screen's edge. The content then adds that inset to its own padding.
@@ -454,16 +505,21 @@ private fun TipSnackbar(snackbars: SnackbarHostState, viewModel: RecurViewModel)
 internal fun PaperSheet(
     onDismissRequest: () -> Unit,
     sheetState: androidx.compose.material3.SheetState,
-    containerColor: Color,
+    fullHeight: Boolean,
+    containerColor: Color = GlassDefaults.defaultTint(),
     underNavigationBar: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val insets = BottomSheetDefaults.modalWindowInsets
+    val shape = RoundedCornerShape(topStart = RecurDimens.radiusSheet, topEnd = RecurDimens.radiusSheet)
+    val hairline = GlassDefaults.style(opaque = true)
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
+        modifier = if (fullHeight) Modifier else Modifier.clip(shape).glassHairline(shape, hairline.hairlineColor, GlassRim.Top),
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = RecurDimens.radiusSheet, topEnd = RecurDimens.radiusSheet),
+        shape = shape,
         containerColor = containerColor,
+        scrimColor = BackdropDefaults.dim(),
         // Material's own handle slot adds a square press ripple and a "Drag
         // handle" tooltip, so the bar is drawn as plain content instead. The
         // sheet still drags from anywhere and still offers "dismiss" to TalkBack.
@@ -472,6 +528,7 @@ internal fun PaperSheet(
             if (underNavigationBar) insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else insets
         },
     ) {
+        if (fullHeight) BlurBehindWindow()
         BottomSheetDefaults.DragHandle(
             modifier = Modifier.align(Alignment.CenterHorizontally).clearAndSetSemantics { },
             color = MaterialTheme.colorScheme.outline,
@@ -496,6 +553,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
             PaperSheet(
                 onDismissRequest = viewModel::dismissSheet,
                 sheetState = rememberFullHeightSheetState(),
+                fullHeight = true,
                 containerColor = colors.surfaceContainerLow,
                 underNavigationBar = true,
             ) {
@@ -525,6 +583,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                     if (closing && unsaved) askToDiscard = true
                     !(closing && unsaved)
                 },
+                fullHeight = true,
                 // The editor is a full screen of paper, so it uses the paper colour, not the card colour.
                 containerColor = colors.surface,
                 // The form scrolls on behind the gesture bar rather than being cut off above it.
@@ -556,12 +615,12 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
 
             if (isPickingEmoji) {
                 // Opens at half height; scrolling the list or dragging up takes it to full.
-                val pickerState = rememberModalBottomSheetState()
+                val pickerState = rememberBottomSheetState(SheetValue.Hidden)
                 val scope = rememberCoroutineScope()
                 PaperSheet(
                     onDismissRequest = { isPickingEmoji = false },
                     sheetState = pickerState,
-                    containerColor = colors.surfaceContainerLow,
+                    fullHeight = false,
                     underNavigationBar = true,
                 ) {
                     EmojiPickerContent(
@@ -606,7 +665,10 @@ private fun IssueDialog(issue: RecurIssue?, onDismiss: () -> Unit) {
     if (issue == null) return
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.issue_title)) },
+        title = {
+            BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
+            Text(stringResource(R.string.issue_title))
+        },
         text = {
             Text(
                 stringResource(

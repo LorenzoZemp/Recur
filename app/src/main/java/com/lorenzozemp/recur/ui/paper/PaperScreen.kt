@@ -35,6 +35,16 @@ fun PaperScreen(
     showTexture: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    Box(modifier = modifier.fillMaxSize().paper(showTexture)) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            content()
+        }
+    }
+}
+
+/** Draws the paper colour with the grain tiled over it behind this element. */
+@Composable
+fun Modifier.paper(showTexture: Boolean = true): Modifier {
     val paper = MaterialTheme.colorScheme.surface
     val tile = ImageBitmap.imageResource(
         if (LocalRecurDarkTheme.current) R.drawable.paper_texture_dark else R.drawable.paper_texture_light
@@ -48,17 +58,8 @@ fun PaperScreen(
         shader.setLocalMatrix(Matrix().apply { setScale(scale, scale) })
         ShaderBrush(shader)
     }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .drawBehind {
-                drawRect(paper)
-                if (showTexture) drawRect(grain)
-            }
-    ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            content()
-        }
+    return drawBehind {
+        drawRect(paper)
+        if (showTexture) drawRect(grain)
     }
 }

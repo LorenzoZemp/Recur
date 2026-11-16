@@ -1,5 +1,7 @@
 package com.lorenzozemp.recur.ui.theme
 
+import android.app.UiModeManager
+import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -10,9 +12,11 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.lorenzozemp.recur.ui.paper.LocalOpaqueGlass
 
 private val RecurShapes = Shapes(
     extraSmall = RoundedCornerShape(RecurDimens.radiusSeam),
@@ -46,8 +50,13 @@ fun RecurTheme(
         darkTheme -> RecurDarkColors
         else -> RecurLightColors
     }
+    // At medium or high system contrast, glass turns solid so text never depends on what's behind it.
+    val opaqueGlass = remember(context) {
+        (context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).contrast >= 0.5f
+    }
     CompositionLocalProvider(
         LocalRecurDarkTheme provides darkTheme,
+        LocalOpaqueGlass provides opaqueGlass,
         LocalRecurExtraColors provides if (darkTheme) RecurDarkExtraColors else RecurLightExtraColors,
     ) {
         MaterialExpressiveTheme(
