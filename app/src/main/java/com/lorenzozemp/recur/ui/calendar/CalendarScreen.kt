@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,11 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,9 +43,11 @@ import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.CalendarPayment
 import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.RecurUiState
+import com.lorenzozemp.recur.ui.paper.GlassDefaults
 import com.lorenzozemp.recur.ui.paper.RowEmoji
 import com.lorenzozemp.recur.ui.paper.ScreenTitle
 import com.lorenzozemp.recur.ui.paper.SectionHeader
+import com.lorenzozemp.recur.ui.paper.glass
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 import java.time.LocalDate
@@ -102,7 +107,15 @@ fun CalendarScreen(
                         // for the month to change first (see the effect below).
                         if (calendar.isMinimized) todayRequests++
                     },
-                    modifier = Modifier.padding(top = RecurDimens.space5),
+                    // Glass, like the toolbar. It scrolls with the list, inside the paper the
+                    // glass blurs, so its tint is solid, with the lit hairline and soft shadow.
+                    modifier = Modifier
+                        .padding(top = RecurDimens.space5)
+                        .glass(null, GlassDefaults.style(), CircleShape),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                 ) {
                     Text(stringResource(R.string.calendar_today))
                 }
