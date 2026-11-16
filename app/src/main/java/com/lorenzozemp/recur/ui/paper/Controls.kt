@@ -3,21 +3,28 @@ package com.lorenzozemp.recur.ui.paper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -137,6 +145,44 @@ fun GlassSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
             TextButton(onClick = data::performAction) {
                 Text(action, style = MaterialTheme.typography.labelLarge, color = colors.primary)
             }
+        }
+    }
+}
+
+/**
+ * A pill button drawn as solid glass, for buttons that sit in content rather than float over
+ * it (Today, Save), so there is nothing moving behind them to blur.
+ *
+ * Material grows a button's layout to the 48dp touch target but draws its container, and its
+ * press ripple, at the smaller visual size. Glass on the outer modifier would fill the whole
+ * 48dp and not line up with the ripple, so the button is laid out at its visual size with the
+ * glass on it, inside a box that keeps the 48dp of room. Touches just outside the pill still
+ * reach it: Compose extends small targets to 48dp when hit testing.
+ */
+@Composable
+fun GlassButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = GlassDefaults.defaultTint(),
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val style = GlassDefaults.style(tint = tint, opaque = true)
+    Box(modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Button(
+                onClick = onClick,
+                modifier = Modifier.glass(null, style, CircleShape),
+                enabled = enabled,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = contentColor,
+                    disabledContainerColor = Color.Transparent,
+                ),
+                content = content,
+            )
         }
     }
 }

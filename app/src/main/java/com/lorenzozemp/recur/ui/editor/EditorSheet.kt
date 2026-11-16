@@ -92,14 +92,13 @@ import com.lorenzozemp.recur.ui.messageRes
 import com.lorenzozemp.recur.ui.paper.BackdropDefaults
 import com.lorenzozemp.recur.ui.paper.BlurBehindWindow
 import com.lorenzozemp.recur.ui.paper.EmojiHero
-import com.lorenzozemp.recur.ui.paper.GlassDefaults
+import com.lorenzozemp.recur.ui.paper.GlassButton
 import com.lorenzozemp.recur.ui.paper.GroupLabel
 import com.lorenzozemp.recur.ui.paper.MenuValue
 import com.lorenzozemp.recur.ui.paper.SegmentGroup
 import com.lorenzozemp.recur.ui.paper.SegmentPosition
 import com.lorenzozemp.recur.ui.paper.SegmentRow
 import com.lorenzozemp.recur.ui.paper.ValidationMessage
-import com.lorenzozemp.recur.ui.paper.glass
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 import com.lorenzozemp.recur.ui.titleRes
@@ -161,17 +160,12 @@ fun EditorSheetContent(
                 modifier = Modifier.weight(1f).padding(start = RecurDimens.space2).semantics { heading() },
             )
             // Glass tinted with the primary container, like the add button that opened this sheet.
-            // Nothing scrolls behind it, so its tint is solid, with the lit hairline and soft shadow.
-            val saveGlass = GlassDefaults.style(tint = MaterialTheme.colorScheme.primaryContainer, opaque = true)
-            Button(
+            GlassButton(
                 onClick = { focus.clearFocus(); actions.onSave() },
                 enabled = !editor.isSaving,
-                modifier = Modifier.padding(end = RecurDimens.space4).glass(null, saveGlass, CircleShape),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    disabledContainerColor = Color.Transparent,
-                ),
+                modifier = Modifier.padding(end = RecurDimens.space4),
+                tint = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ) {
                 Text(stringResource(R.string.action_save))
             }
