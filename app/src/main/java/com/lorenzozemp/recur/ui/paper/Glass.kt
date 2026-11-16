@@ -117,6 +117,17 @@ object GlassDefaults {
         return if (LocalRecurDarkTheme.current) colors.surfaceContainerHigh else colors.surfaceContainerLow
     }
 
+    /**
+     * For glass sitting on a glass-tinted sheet, like the emoji chips and the Detail sheet's Edit
+     * button: a step lighter than the sheet in light theme and a step darker in dark, where
+     * anything lighter would match the selected secondary container.
+     */
+    @Composable
+    fun raisedTint(): Color {
+        val colors = MaterialTheme.colorScheme
+        return if (LocalRecurDarkTheme.current) colors.surfaceContainer else colors.surfaceContainerLowest
+    }
+
     // White reads as light on any tint; dark theme needs far less of it to show.
     internal fun hairlineColor(dark: Boolean) = Color.White.copy(alpha = if (dark) 0.14f else 0.85f)
 

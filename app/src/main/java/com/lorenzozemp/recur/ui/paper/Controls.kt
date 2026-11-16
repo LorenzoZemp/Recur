@@ -2,6 +2,7 @@ package com.lorenzozemp.recur.ui.paper
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -166,6 +167,7 @@ fun GlassButton(
     tint: Color = GlassDefaults.defaultTint(),
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
     val style = GlassDefaults.style(tint = tint, opaque = true)
@@ -181,6 +183,7 @@ fun GlassButton(
                     contentColor = contentColor,
                     disabledContainerColor = Color.Transparent,
                 ),
+                contentPadding = contentPadding,
                 content = content,
             )
         }

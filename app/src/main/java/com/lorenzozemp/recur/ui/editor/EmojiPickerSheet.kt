@@ -56,7 +56,6 @@ import com.lorenzozemp.recur.ui.emoji.EmojiCategory
 import com.lorenzozemp.recur.ui.paper.GlassDefaults
 import com.lorenzozemp.recur.ui.paper.glassBorder
 import com.lorenzozemp.recur.ui.paper.glassShadow
-import com.lorenzozemp.recur.ui.theme.LocalRecurDarkTheme
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 import kotlinx.coroutines.coroutineScope
@@ -110,7 +109,7 @@ fun EmojiPickerContent(
     // Keep the chosen chip on screen as the list moves through categories.
     LaunchedEffect(current) { chips.animateScrollToItem(current) }
 
-    val chipGlass = GlassDefaults.style(tint = chipTint(), opaque = true)
+    val chipGlass = GlassDefaults.style(tint = GlassDefaults.raisedTint(), opaque = true)
     val title = stringResource(R.string.emoji_picker_title)
     Column(modifier = modifier.fillMaxWidth().semantics { paneTitle = title }) {
         LazyRow(
@@ -209,11 +208,4 @@ fun EmojiPickerContent(
             }
         }
     }
-}
-
-// The sheet itself is glass-tinted, so the chips step away from it: lighter in light theme,
-// darker in dark, where anything lighter would match the chosen chip's secondary container.
-@Composable
-private fun chipTint() = with(MaterialTheme.colorScheme) {
-    if (LocalRecurDarkTheme.current) surfaceContainer else surfaceContainerLowest
 }

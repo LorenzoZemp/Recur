@@ -549,6 +549,7 @@ private fun ReminderTimeValue(time: ReminderTime, dates: DateFormats, onChange: 
         dismissButton = { TextButton(onClick = { isOpen = false }) { Text(stringResource(R.string.action_cancel)) } },
         title = { Text(stringResource(R.string.editor_reminder_time)) },
     ) {
+        BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
         TimePicker(state = picker)
     }
 }

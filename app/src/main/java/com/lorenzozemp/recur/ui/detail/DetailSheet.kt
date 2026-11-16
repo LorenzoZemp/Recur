@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +34,8 @@ import com.lorenzozemp.recur.domain.nextPaymentDate
 import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.RecurUiState
 import com.lorenzozemp.recur.ui.paper.EmojiHero
+import com.lorenzozemp.recur.ui.paper.GlassButton
+import com.lorenzozemp.recur.ui.paper.GlassDefaults
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 import com.lorenzozemp.recur.ui.titleRes
@@ -71,7 +72,12 @@ fun DetailSheetContent(
             IconButton(onClick = onClose, modifier = Modifier.padding(start = 0.dp)) {
                 Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_close))
             }
-            FilledTonalButton(onClick = onEdit, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+            // Glass, one step off the sheet's own glass tint, like Save in the editor it opens.
+            GlassButton(
+                onClick = onEdit,
+                tint = GlassDefaults.raisedTint(),
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            ) {
                 Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.action_edit), modifier = Modifier.padding(start = RecurDimens.space3))
             }
