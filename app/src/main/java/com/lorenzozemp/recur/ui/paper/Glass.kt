@@ -118,8 +118,7 @@ object GlassDefaults {
     }
 
     /**
-     * For glass sitting on a glass-tinted sheet, like the emoji chips and the Detail sheet's Edit
-     * button: a step lighter than the sheet in light theme and a step darker in dark, where
+     * For glass sitting on a glass-tinted sheet, like the emoji chips: a step lighter than the sheet in light theme and a step darker in dark, where
      * anything lighter would match the selected secondary container.
      */
     @Composable
