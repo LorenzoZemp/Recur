@@ -141,7 +141,9 @@ fun CalendarScreen(
             // One list item per day keeps "scroll to the next payment" a simple index.
             items(paymentDays.size, key = { paymentDays[it].date.toEpochDay() }) { index ->
                 val day = paymentDays[index]
-                Column(Modifier.animateItem()) {
+                // No fade out: changing month swaps every row, and a fade still running when
+                // Today scrolls the list leaves the old month's rows stuck half-drawn.
+                Column(Modifier.animateItem(fadeOutSpec = null)) {
                     Text(
                         dates.weekdayDayMonth(day.date),
                         style = RecurType.labelLargeEmphasized,
