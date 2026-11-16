@@ -1,25 +1,26 @@
 package com.lorenzozemp.recur.ui.editor
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -77,8 +78,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.lorenzozemp.recur.ui.paper.BackdropDefaults
-import com.lorenzozemp.recur.ui.paper.BlurBehindWindow
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.BillingSchedule
 import com.lorenzozemp.recur.domain.PaymentFrequency
@@ -90,13 +89,17 @@ import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.EditorState
 import com.lorenzozemp.recur.ui.RecurUiState
 import com.lorenzozemp.recur.ui.messageRes
+import com.lorenzozemp.recur.ui.paper.BackdropDefaults
+import com.lorenzozemp.recur.ui.paper.BlurBehindWindow
 import com.lorenzozemp.recur.ui.paper.EmojiHero
+import com.lorenzozemp.recur.ui.paper.GlassDefaults
 import com.lorenzozemp.recur.ui.paper.GroupLabel
 import com.lorenzozemp.recur.ui.paper.MenuValue
 import com.lorenzozemp.recur.ui.paper.SegmentGroup
 import com.lorenzozemp.recur.ui.paper.SegmentPosition
 import com.lorenzozemp.recur.ui.paper.SegmentRow
 import com.lorenzozemp.recur.ui.paper.ValidationMessage
+import com.lorenzozemp.recur.ui.paper.glass
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 import com.lorenzozemp.recur.ui.titleRes
@@ -157,10 +160,18 @@ fun EditorSheetContent(
                 style = RecurType.titleMediumEmphasized,
                 modifier = Modifier.weight(1f).padding(start = RecurDimens.space2).semantics { heading() },
             )
+            // Glass tinted with the primary container, like the add button that opened this sheet.
+            // Nothing scrolls behind it, so its tint is solid, with the lit hairline and soft shadow.
+            val saveGlass = GlassDefaults.style(tint = MaterialTheme.colorScheme.primaryContainer, opaque = true)
             Button(
                 onClick = { focus.clearFocus(); actions.onSave() },
                 enabled = !editor.isSaving,
-                modifier = Modifier.padding(end = RecurDimens.space4),
+                modifier = Modifier.padding(end = RecurDimens.space4).glass(null, saveGlass, CircleShape),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    disabledContainerColor = Color.Transparent,
+                ),
             ) {
                 Text(stringResource(R.string.action_save))
             }

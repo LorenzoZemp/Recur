@@ -53,6 +53,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.ui.emoji.EmojiCategory
+import com.lorenzozemp.recur.ui.paper.GlassDefaults
+import com.lorenzozemp.recur.ui.paper.glassBorder
+import com.lorenzozemp.recur.ui.paper.glassShadow
+import com.lorenzozemp.recur.ui.theme.LocalRecurDarkTheme
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 import kotlinx.coroutines.coroutineScope
@@ -88,15 +92,12 @@ fun EmojiPickerContent(
         var next = 0
         sections.map { (_, options) -> next.also { next += 1 + options.size } }
     }
-    val selectedSection = remember {
-        sections.indexOfFirst { (_, options) -> options.any { it.glyph == selection } }.coerceAtLeast(0)
-    }
-
-    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = headingIndex[selectedSection])
+    // Always opens at the first category, Entertainment, with its chip chosen.
+    val grid = rememberLazyGridState()
     val chips = rememberLazyListState()
     // The last categories can't scroll all the way to the top, so a tapped
     // chip stays chosen until the list is dragged by hand.
-    var tapped by remember { mutableStateOf<Int?>(selectedSection) }
+    var tapped by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(grid) {
         grid.interactionSource.interactions.collect { if (it is DragInteraction.Start) tapped = null }
     }
@@ -109,6 +110,7 @@ fun EmojiPickerContent(
     // Keep the chosen chip on screen as the list moves through categories.
     LaunchedEffect(current) { chips.animateScrollToItem(current) }
 
+    val chipGlass = GlassDefaults.style(tint = chipTint(), opaque = true)
     val title = stringResource(R.string.emoji_picker_title)
     Column(modifier = modifier.fillMaxWidth().semantics { paneTitle = title }) {
         LazyRow(
@@ -118,7 +120,14 @@ fun EmojiPickerContent(
         ) {
             itemsIndexed(sections, key = { _, section -> section.first.name }) { index, (category, _) ->
                 val isSelected = index == current
+                // Glass chips: there's nothing moving behind them in the sheet, so the tint
+                // is solid, lifted off the sheet by the lit hairline and a soft shadow. The
+                // chosen chip is solid secondary container and casts the same shadow.
+                val chipShape = FilterChipDefaults.shape
                 FilterChip(
+                    modifier = Modifier.glassShadow(chipShape),
+                    shape = chipShape,
+                    border = if (isSelected) null else glassBorder(chipGlass.hairlineColor),
                     selected = isSelected,
                     onClick = {
                         tapped = index
@@ -140,6 +149,7 @@ fun EmojiPickerContent(
                         { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize)) }
                     } else null,
                     colors = FilterChipDefaults.filterChipColors(
+                        containerColor = chipGlass.tint,
                         selectedContainerColor = colors.secondaryContainer,
                         selectedLabelColor = colors.onSecondaryContainer,
                         selectedLeadingIconColor = colors.onSecondaryContainer,
@@ -199,4 +209,11 @@ fun EmojiPickerContent(
             }
         }
     }
+}
+
+// The sheet itself is glass-tinted, so the chips step away from it: lighter in light theme,
+// darker in dark, where anything lighter would match the chosen chip's secondary container.
+@Composable
+private fun chipTint() = with(MaterialTheme.colorScheme) {
+    if (LocalRecurDarkTheme.current) surfaceContainer else surfaceContainerLowest
 }
