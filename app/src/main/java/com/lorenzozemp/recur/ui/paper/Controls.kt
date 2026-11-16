@@ -15,14 +15,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipScope
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -189,3 +192,30 @@ fun GlassButton(
         }
     }
 }
+
+/**
+ * A plain tooltip as glass, for the names shown when a toolbar icon is pressed and held. Like
+ * the menus it opens in a window of its own, so its tint is solid, with the lit hairline and
+ * the soft shadow. The popup window is only as big as what it draws, so a little clear padding
+ * gives the shadow room to fall.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TooltipScope.GlassTooltip(text: String) {
+    val glass = GlassDefaults.style(opaque = true)
+    val shape = MaterialTheme.shapes.small
+    PlainTooltip(
+        modifier = Modifier
+            .padding(TooltipShadowRoom)
+            .glassShadow(shape)
+            .clip(shape)
+            .glassHairline(shape, glass.hairlineColor),
+        shape = shape,
+        containerColor = glass.tint,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Text(text)
+    }
+}
+
+private val TooltipShadowRoom = 6.dp
