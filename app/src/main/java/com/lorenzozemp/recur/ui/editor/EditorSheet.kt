@@ -1,25 +1,26 @@
 package com.lorenzozemp.recur.ui.editor
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -88,7 +89,10 @@ import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.EditorState
 import com.lorenzozemp.recur.ui.RecurUiState
 import com.lorenzozemp.recur.ui.messageRes
+import com.lorenzozemp.recur.ui.paper.BackdropDefaults
+import com.lorenzozemp.recur.ui.paper.BlurBehindWindow
 import com.lorenzozemp.recur.ui.paper.EmojiHero
+import com.lorenzozemp.recur.ui.paper.GlassButton
 import com.lorenzozemp.recur.ui.paper.GroupLabel
 import com.lorenzozemp.recur.ui.paper.MenuValue
 import com.lorenzozemp.recur.ui.paper.SegmentGroup
@@ -155,10 +159,13 @@ fun EditorSheetContent(
                 style = RecurType.titleMediumEmphasized,
                 modifier = Modifier.weight(1f).padding(start = RecurDimens.space2).semantics { heading() },
             )
-            Button(
+            // Glass tinted with the primary container, like the add button that opened this sheet.
+            GlassButton(
                 onClick = { focus.clearFocus(); actions.onSave() },
                 enabled = !editor.isSaving,
                 modifier = Modifier.padding(end = RecurDimens.space4),
+                tint = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ) {
                 Text(stringResource(R.string.action_save))
             }
@@ -460,6 +467,7 @@ private fun StartDateValue(date: LocalDate, dates: DateFormats, onChange: (Local
         },
         dismissButton = { TextButton(onClick = { isOpen = false }) { Text(stringResource(R.string.action_cancel)) } },
     ) {
+        BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
         DatePicker(state = picker)
     }
 }
@@ -517,6 +525,7 @@ private fun EndDateValue(
             }
         },
     ) {
+        BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
         DatePicker(state = picker)
     }
 }
@@ -540,6 +549,7 @@ private fun ReminderTimeValue(time: ReminderTime, dates: DateFormats, onChange: 
         dismissButton = { TextButton(onClick = { isOpen = false }) { Text(stringResource(R.string.action_cancel)) } },
         title = { Text(stringResource(R.string.editor_reminder_time)) },
     ) {
+        BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
         TimePicker(state = picker)
     }
 }
@@ -571,7 +581,10 @@ private fun ValueButton(text: String, label: String, enabled: Boolean = true, on
 fun DiscardChangesDialog(onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepEditing,
-        title = { Text(stringResource(R.string.editor_discard_title)) },
+        title = {
+            BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
+            Text(stringResource(R.string.editor_discard_title))
+        },
         text = { Text(stringResource(R.string.editor_discard_message)) },
         confirmButton = {
             TextButton(

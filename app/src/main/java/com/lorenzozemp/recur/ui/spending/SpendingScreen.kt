@@ -47,6 +47,8 @@ import com.lorenzozemp.recur.ui.paper.ScreenTitle
 import com.lorenzozemp.recur.ui.paper.SectionHeader
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import java.text.NumberFormat
 import java.util.UUID
 
@@ -57,10 +59,11 @@ fun SpendingScreen(
     contentPadding: PaddingValues,
     onOpen: (UUID) -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val dates = remember(state.environment.locale) { DateFormats(state.environment.locale) }
     val billing = state.billing
-    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = contentPadding) {
+    LazyColumn(modifier = modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
         item(key = "title") { ScreenTitle(stringResource(R.string.spending_title), Modifier.gutter()) }
         item(key = "hero") { SpendingHero(state, dates, Modifier.gutter()) }
         item(key = "header") { SectionHeader(stringResource(R.string.spending_cost_breakdown), Modifier.gutter()) }

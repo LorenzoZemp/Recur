@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +45,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +69,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.lorenzozemp.recur.ui.paper.BackdropDefaults
+import com.lorenzozemp.recur.ui.paper.BlurBehindWindow
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.data.AppAppearance
 import com.lorenzozemp.recur.data.ToolbarSide
@@ -116,6 +120,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     /** False on phones that never unfold, where the toolbar has no side to choose. */
     showToolbarSide: Boolean = false,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val preferences = state.preferences
     val onRemindersSwitch = rememberReminderSwitchHandler(actions.onReminders)
@@ -123,7 +128,7 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(contentPadding)
             .padding(horizontal = RecurDimens.space6),
     ) {
@@ -269,11 +274,11 @@ fun SettingsScreen(
     }
 
     if (isPickingCurrency) {
-        val sheetState = rememberModalBottomSheetState()
+        val sheetState = rememberBottomSheetState(SheetValue.Hidden)
         PaperSheet(
             onDismissRequest = { isPickingCurrency = false },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            fullHeight = false,
             underNavigationBar = true,
         ) {
             CurrencyPickerContent(
@@ -473,7 +478,10 @@ private fun NotificationsOffDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.notifications_off_title)) },
+        title = {
+            BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
+            Text(stringResource(R.string.notifications_off_title))
+        },
         text = { Text(stringResource(R.string.notifications_off_message)) },
         confirmButton = {
             TextButton(onClick = {

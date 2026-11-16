@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -47,11 +48,16 @@ private const val PRIVACY_POLICY_URL = "https://lorenzomakes.app/recur-android/p
 
 /** Where Recur keeps data and what it does and doesn't do with it. The only screen pushed from Settings. */
 @Composable
-fun PrivacyScreen(contentPadding: PaddingValues, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PrivacyScreen(
+    contentPadding: PaddingValues,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
         Row(

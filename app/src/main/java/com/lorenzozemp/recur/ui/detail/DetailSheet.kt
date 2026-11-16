@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,9 +70,8 @@ fun DetailSheetContent(
             IconButton(onClick = onClose, modifier = Modifier.padding(start = 0.dp)) {
                 Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_close))
             }
-            FilledTonalButton(onClick = onEdit, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-                Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.action_edit), modifier = Modifier.padding(start = RecurDimens.space3))
+            IconButton(onClick = onEdit) {
+                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.action_edit))
             }
         }
 

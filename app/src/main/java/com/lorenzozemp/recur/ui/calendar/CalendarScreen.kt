@@ -1,5 +1,12 @@
 package com.lorenzozemp.recur.ui.calendar
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,20 +17,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,13 +43,13 @@ import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.CalendarPayment
 import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.RecurUiState
+import com.lorenzozemp.recur.ui.paper.GlassButton
 import com.lorenzozemp.recur.ui.paper.RowEmoji
 import com.lorenzozemp.recur.ui.paper.ScreenTitle
 import com.lorenzozemp.recur.ui.paper.SectionHeader
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 import java.time.LocalDate
-import java.time.YearMonth
 import java.util.UUID
 
 /** Everything the calendar can ask the view model to do. */
@@ -67,43 +71,42 @@ fun CalendarScreen(
     contentPadding: PaddingValues,
     actions: CalendarActions,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val calendar = state.calendar
     val snapshot = calendar.snapshot
     val dates = remember(state.environment.locale) { DateFormats(state.environment.locale) }
-    val listState = rememberLazyListState()
     val paymentDays = snapshot.paymentDays
-
-    // Counts taps on Today. Scrolling from an effect, rather than from the tap,
-    // means it runs against this month's list even when Today was pressed
-    // while browsing another month.
-    var todayRequests by remember { mutableIntStateOf(0) }
-    LaunchedEffect(todayRequests, snapshot.month) {
-        if (todayRequests == 0 || snapshot.month != YearMonth.from(state.today)) return@LaunchedEffect
-        val index = paymentDays.indexOfFirst { it.date == snapshot.nextPaymentDay?.date }
-        listState.animateScrollToItem(if (index >= 0) HEADER_ITEMS + index else 0)
-        todayRequests = 0
-    }
 
     LazyColumn(modifier = modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
         item(key = "title") {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = RecurDimens.space6),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = RecurDimens.space6)
+                    // Holds the room Today takes, so the card stays put as it comes and goes.
+                    .heightIn(min = RecurDimens.space5 + RecurDimens.tapMin),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 ScreenTitle(stringResource(R.string.calendar_title))
-                FilledTonalButton(
-                    onClick = {
-                        actions.onToday()
-                        // The minimised card has no selected day to show, so Today
-                        // brings the next payment into view instead. The scroll waits
-                        // for the month to change first (see the effect below).
-                        if (calendar.isMinimized) todayRequests++
-                    },
+                // Today only matters with a day grid to return to, so it rises out of the
+                // card as it expands and sinks back into it as it minimises.
+                val motion = MaterialTheme.motionScheme
+                val fromCard = TransformOrigin(0.5f, 1f)
+                AnimatedVisibility(
+                    visible = !calendar.isMinimized,
+                    enter = slideInVertically(motion.defaultSpatialSpec()) { it / 2 } +
+                        scaleIn(motion.defaultSpatialSpec(), initialScale = 0.6f, transformOrigin = fromCard) +
+                        fadeIn(motion.defaultEffectsSpec()),
+                    exit = slideOutVertically(motion.defaultSpatialSpec()) { it / 2 } +
+                        scaleOut(motion.defaultSpatialSpec(), targetScale = 0.6f, transformOrigin = fromCard) +
+                        fadeOut(motion.defaultEffectsSpec()),
                     modifier = Modifier.padding(top = RecurDimens.space5),
                 ) {
-                    Text(stringResource(R.string.calendar_today))
+                    GlassButton(onClick = actions.onToday) {
+                        Text(stringResource(R.string.calendar_today))
+                    }
                 }
             }
         }
@@ -127,7 +130,9 @@ fun CalendarScreen(
             // One list item per day keeps "scroll to the next payment" a simple index.
             items(paymentDays.size, key = { paymentDays[it].date.toEpochDay() }) { index ->
                 val day = paymentDays[index]
-                Column(Modifier.animateItem()) {
+                // No fade out: changing month swaps every row, and a fade still running when
+                // Today scrolls the list leaves the old month's rows stuck half-drawn.
+                Column(Modifier.animateItem(fadeOutSpec = null)) {
                     Text(
                         dates.weekdayDayMonth(day.date),
                         style = RecurType.labelLargeEmphasized,
@@ -160,8 +165,6 @@ fun CalendarScreen(
     }
 }
 
-/** The title row and the card come before the payment days in the list. */
-private const val HEADER_ITEMS = 2
 
 private fun Modifier.gutter() = padding(horizontal = RecurDimens.space6)
 

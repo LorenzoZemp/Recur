@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -123,6 +125,7 @@ fun HomeScreen(
     showEnded: Boolean,
     onShowEndedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     if (state.isEmpty) {
         EmptyHome(contentPadding, modifier)
@@ -133,7 +136,7 @@ fun HomeScreen(
     // first swipe, so that swipe doesn't stutter while they load.
     val fonts = LocalFontFamilyResolver.current
     LaunchedEffect(fonts) { SquashedSans.forEach { fonts.preload(it) } }
-    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = contentPadding) {
+    LazyColumn(modifier = modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
         item(key = "title") { ScreenTitle(stringResource(R.string.home_title), Modifier.gutter()) }
         item(key = "hero") { RemainingMonthHero(state, dates, Modifier.gutter()) }
         item(key = "header") { SectionHeader(stringResource(R.string.home_all_subscriptions), Modifier.gutter()) }
