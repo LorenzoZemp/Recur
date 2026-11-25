@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -110,18 +111,38 @@ fun DetailSheetContent(
     }
 }
 
-/** A label and its value on one line; TalkBack reads the pair together. */
+/** A label and its value; stacks at large text sizes so long dates don't crowd the label. */
 @Composable
 private fun Fact(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = RecurDimens.tapMin)
-            .semantics(mergeDescendants = true) { },
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = RecurType.bodyLarge)
-        Text(value, style = RecurType.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val stack = LocalDensity.current.fontScale >= 1.5f
+    if (stack) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = RecurDimens.tapMin)
+                .padding(vertical = RecurDimens.space2)
+                .semantics(mergeDescendants = true) { },
+            verticalArrangement = Arrangement.spacedBy(RecurDimens.space1),
+        ) {
+            Text(label, style = RecurType.bodyLarge)
+            Text(value, style = RecurType.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = RecurDimens.tapMin)
+                .semantics(mergeDescendants = true) { },
+            horizontalArrangement = Arrangement.spacedBy(RecurDimens.space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = RecurType.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                value,
+                style = RecurType.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+            )
+        }
     }
 }

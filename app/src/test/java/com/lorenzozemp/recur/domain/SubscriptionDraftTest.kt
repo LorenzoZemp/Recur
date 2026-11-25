@@ -50,6 +50,15 @@ class SubscriptionDraftTest {
         assertEquals(1234.5, SubscriptionDraft.parsePrice("1 234,5", Locale.FRANCE))
     }
 
+    @Test fun indianDigitGroupingIsAcceptedForIndianLocales() {
+        val india = Locale.Builder().setLanguage("en").setRegion("IN").build()
+        assertEquals(100_000.0, SubscriptionDraft.parsePrice("1,00,000", india))
+        assertEquals(1_234_567.5, SubscriptionDraft.parsePrice("12,34,567.50", india))
+        assertEquals(1_234_567.0, SubscriptionDraft.parsePrice("1,234,567", india))
+        assertNull(SubscriptionDraft.parsePrice("1,2,3", india))
+        assertNull(SubscriptionDraft.parsePrice("1,00,000", Locale.US))
+    }
+
     /** The price field refuses decimals the currency doesn't have. */
     @Test fun priceDecimalsFollowTheCurrency() {
         val limit = { previous: String, typed: String, digits: Int, locale: Locale ->

@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,8 +34,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -168,7 +168,9 @@ private fun HorizontalToolbar(
             exit = shrinkHorizontally(motion.fastSpatialSpec(), clip = false) +
                 scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
         ) {
-            AddFab(onAdd, padding.size(RecurDimens.toolbar))
+            Box(padding) {
+                AddFab(onAdd, Modifier.size(RecurDimens.toolbar))
+            }
         }
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -225,7 +227,9 @@ private fun VerticalToolbar(
             exit = shrinkVertically(motion.fastSpatialSpec(), clip = false) +
                 scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
         ) {
-            AddFab(onAdd, Modifier.padding(top = RecurDimens.space3).size(RecurDimens.toolbar))
+            Box(Modifier.padding(top = RecurDimens.space3)) {
+                AddFab(onAdd, Modifier.size(RecurDimens.toolbar))
+            }
         }
     }
 }
@@ -372,20 +376,28 @@ fun AddFab(onAdd: () -> Unit, modifier: Modifier = Modifier) {
     }
     val colors = MaterialTheme.colorScheme
     val shape = CookieMorphShape(morph.value)
-    FloatingActionButton(
-        onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-            onAdd()
-        },
-        // Glass tinted with the primary container. Its blur and hairline follow the cookie as it forms.
-        modifier = modifier.glass(LocalGlassState.current, GlassDefaults.style(tint = colors.primaryContainer), shape),
-        shape = shape,
-        containerColor = Color.Transparent,
-        contentColor = colors.onPrimaryContainer,
-        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-        interactionSource = interactions,
+    Box(
+        modifier = modifier
+            .defaultMinSize(RecurDimens.toolbar, RecurDimens.toolbar)
+            // Glass tinted with the primary container. Its blur, clip and hairline follow the cookie as it forms.
+            .glass(LocalGlassState.current, GlassDefaults.style(tint = colors.primaryContainer), shape)
+            // Direct clickable with a stable ripple rather than Surface/FAB, so morphing the shape
+            // doesn't recreate the ripple indication node on every frame of a press.
+            .clickable(
+                interactionSource = interactions,
+                indication = ripple(color = colors.onPrimaryContainer),
+                role = Role.Button,
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                onAdd()
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.action_add_subscription))
+        Icon(
+            painterResource(R.drawable.ic_add),
+            contentDescription = stringResource(R.string.action_add_subscription),
+            tint = colors.onPrimaryContainer,
+        )
     }
 }
 

@@ -106,7 +106,14 @@ class CalendarWidget : GlanceAppWidget() {
             weeks.forEach { week ->
                 Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                     week.forEach { day ->
-                        DayCell(day, isSelected = day.date == view.selected, markerSize, GlanceModifier.defaultWeight().fillMaxHeight())
+                        DayCell(
+                            context = context,
+                            data = data,
+                            day = day,
+                            isSelected = day.date == view.selected,
+                            markerSize = markerSize,
+                            modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
+                        )
                     }
                 }
             }
@@ -148,14 +155,28 @@ class CalendarWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun DayCell(day: CalendarDay, isSelected: Boolean, markerSize: Dp, modifier: GlanceModifier) {
+    private fun DayCell(
+        context: Context,
+        data: WidgetSource,
+        day: CalendarDay,
+        isSelected: Boolean,
+        markerSize: Dp,
+        modifier: GlanceModifier,
+    ) {
         val colors = LocalWidgetColors.current
         if (!day.isInDisplayedMonth) {
             // Days from the neighbouring months are shown faintly and can't be tapped.
             Box(modifier = modifier, contentAlignment = Alignment.Center) {
-                WidgetText(day.dayNumber.toString(), 13f, colors.faint)
+                WidgetText(day.dayNumber.toString(), 13f, colors.faint, contentDescription = null)
             }
             return
+        }
+        val dateText = data.dates.weekdayFull(day.date)
+        val dayLabel = if (day.isToday) context.getString(R.string.calendar_today_label, dateText) else dateText
+        val paymentLabel = if (day.paymentCount > 0) {
+            context.resources.getQuantityString(R.plurals.payment_count, day.paymentCount, day.paymentCount)
+        } else {
+            context.getString(R.string.calendar_no_scheduled_payments)
         }
         val select = actionRunCallback<CalendarAction>(actionParametersOf(CalendarAction.Day to day.date.toString()))
         Box(modifier = modifier.clickable(select), contentAlignment = Alignment.Center) {
@@ -180,6 +201,7 @@ class CalendarWidget : GlanceAppWidget() {
                         day.dayNumber.toString(), 13f,
                         if (isSelected) colors.onAccent else colors.ink,
                         cut = if (isSelected || day.isToday) Cut.Figure else Cut.Regular,
+                        contentDescription = "$dayLabel, $paymentLabel",
                     )
                     // A dot marks a day with a payment. The spacer keeps every number at the same height.
                     if (day.paymentCount > 0) {

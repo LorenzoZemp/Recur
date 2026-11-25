@@ -46,6 +46,7 @@ fun PaperScreen(
 @Composable
 fun Modifier.paper(showTexture: Boolean = true): Modifier {
     val paper = MaterialTheme.colorScheme.surface
+    if (!showTexture) return drawBehind { drawRect(paper) }
     val tile = ImageBitmap.imageResource(
         if (LocalRecurDarkTheme.current) R.drawable.paper_texture_dark else R.drawable.paper_texture_light
     )
@@ -60,6 +61,6 @@ fun Modifier.paper(showTexture: Boolean = true): Modifier {
     }
     return drawBehind {
         drawRect(paper)
-        if (showTexture) drawRect(grain)
+        drawRect(grain)
     }
 }

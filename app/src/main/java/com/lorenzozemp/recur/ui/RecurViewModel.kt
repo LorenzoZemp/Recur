@@ -266,7 +266,7 @@ class RecurViewModel(
     }
 
     /** Validates the open editor and saves it. Invalid input stays on screen with its errors shown. */
-    fun saveEditor() {
+    fun saveEditor(onSaved: () -> Unit = {}) {
         val editor = (session.value.sheet as? SheetRoute.Editor)?.editor ?: return
         if (editor.isSaving) return
         val validated = editor.draft.validated(state.value.environment.locale, state.value.money.maxPrice)
@@ -296,6 +296,7 @@ class RecurViewModel(
                 reportIssue(RecurIssue.SaveFailed)
                 return@launch
             }
+            onSaved()
             // The draft is saved, so nothing is lost by closing over it.
             session.update { it.copy(sheet = it.queuedDetailId?.let(SheetRoute::Detail), queuedDetailId = null) }
             feedbackEvents.tryEmit(RecurFeedback.Confirm)

@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What happened after the person bought a beer. */
 enum class TipEvent {
@@ -63,6 +65,8 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
     override val events: Flow<TipEvent> = _events.asSharedFlow()
 
     private var beer: ProductDetails? = null
+    // Serialises refreshes from startup and foreground so beer loading and consumption never overlap.
+    private val refreshMutex = Mutex()
 
     private val client = BillingClient.newBuilder(context.applicationContext)
         .setListener { result, purchases -> onPurchasesUpdated(result, purchases) }
@@ -96,16 +100,19 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
     }
 
     override fun refresh() {
-        if (!client.isReady) return
+        // Don't guard on client.isReady: with auto-reconnection enabled, making a billing call
+        // while disconnected is what triggers Play Billing to reconnect.
         scope.launch {
-            if (beer == null) loadBeer()
-            // Google refunds a purchase that isn't consumed within three days.
-            // A payment that cleared while Recur was closed, or one interrupted
-            // before it was consumed, is picked up here.
-            val params = QueryPurchasesParams.newBuilder().setProductType(ProductType.INAPP).build()
-            val owned = client.queryPurchasesAsync(params)
-            if (owned.billingResult.responseCode == BillingResponseCode.OK) {
-                owned.purchasesList.filter { it.isBeer }.forEach { consume(it) }
+            refreshMutex.withLock {
+                if (beer == null) loadBeer()
+                // Google refunds a purchase that isn't consumed within three days.
+                // A payment that cleared while Recur was closed, or one interrupted
+                // before it was consumed, is picked up here.
+                val params = QueryPurchasesParams.newBuilder().setProductType(ProductType.INAPP).build()
+                val owned = client.queryPurchasesAsync(params)
+                if (owned.billingResult.responseCode == BillingResponseCode.OK) {
+                    owned.purchasesList.filter { it.isBeer }.forEach { consume(it) }
+                }
             }
         }
     }
@@ -124,6 +131,11 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
     }
 
     private fun onPurchasesUpdated(result: BillingResult, purchases: List<Purchase>?) {
+        // A prior purchase whose consume failed blocks buying again until it is consumed.
+        if (result.responseCode == BillingResponseCode.ITEM_ALREADY_OWNED) {
+            refresh()
+            return
+        }
         // A cancelled sheet or a failed payment needs no message; Google Play already explained.
         if (result.responseCode != BillingResponseCode.OK) return
         purchases.orEmpty().filter { it.isBeer }.forEach { purchase ->

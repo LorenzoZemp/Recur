@@ -107,9 +107,14 @@ class RecurViewModelTest {
     @Test fun aFailedSaveKeepsTheDraftAndReportsTheProblem() = runTest {
         val viewModel = viewModel()
         repository.failNextWrite = true
+        var savedCallbackCount = 0
 
-        viewModel.addValid()
+        viewModel.presentAdd()
+        viewModel.setDraftName("Netflix")
+        viewModel.setDraftPrice("22.99")
+        viewModel.saveEditor(onSaved = { savedCallbackCount++ })
 
+        assertEquals(0, savedCallbackCount)
         assertEquals(RecurIssue.SaveFailed, viewModel.state.value.issue)
         assertEquals("Netflix", viewModel.editor().draft.name)
         assertFalse(viewModel.editor().isSaving)

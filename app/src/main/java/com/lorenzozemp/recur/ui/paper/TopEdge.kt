@@ -13,10 +13,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -41,41 +42,47 @@ private val FadeLength = 24.dp
  */
 @Stable
 class TopEdgeState {
-    private var source: () -> Boolean by mutableStateOf({ false })
+    private var target: Any? by mutableStateOf(null)
 
-    val scrolled: Boolean get() = source()
+    val scrolled: Boolean
+        get() = when (val current = target) {
+            is LazyListState -> current.firstVisibleItemIndex > 0 || current.firstVisibleItemScrollOffset > 0
+            is ScrollState -> current.value > 0
+            else -> false
+        }
 
-    @Composable
     fun follow(list: LazyListState) {
-        SideEffect { source = { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
+        target = list
     }
 
-    @Composable
     fun follow(scroll: ScrollState) {
-        SideEffect { source = { scroll.value > 0 } }
+        target = scroll
     }
 
     /** For screens with nothing to scroll, like empty Home. */
-    @Composable
     fun followNothing() {
-        SideEffect { source = { false } }
+        target = null
     }
 }
 
 /**
- * The frost over the status bar, fading in when [scrolled]. Place it over the paper, at the top.
+ * The frost over the status bar, fading in once [edge] reports scrolled content.
+ * Place it over the paper, at the top.
  *
  * @param pinned how much is pinned at the top under the frost: the status bar, plus any row
  *   that stays put, like a sheet's header.
  */
 @Composable
 fun TopEdge(
-    scrolled: Boolean,
+    edge: TopEdgeState,
     modifier: Modifier = Modifier,
     state: GlassState? = LocalGlassState.current,
     pinned: Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
     paper: Color = MaterialTheme.colorScheme.surface,
 ) {
+    // Derived here rather than in the caller so scrolling only recomposes TopEdge when the
+    // scrolled flag flips, instead of invalidating the root screen on every scroll pixel.
+    val scrolled by remember(edge) { derivedStateOf { edge.scrolled } }
     val shown by animateFloatAsState(
         targetValue = if (scrolled) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),

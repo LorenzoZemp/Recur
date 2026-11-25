@@ -4,9 +4,8 @@ kotlin = "2.4.21"
 ksp = "2.3.12"
 composeBom = "2026.09.00"
 # Pinned ahead of the Compose BOM on purpose: the floating toolbar, shape
-# morphing and MotionScheme the design system uses are not in stable 1.4.
-# Move to stable 1.5.0 when it is released.
-material3 = "1.5.0-rc01"
+# morphing and MotionScheme the design system uses require Material 3 1.5.
+material3 = "1.5.0"
 # Frosted glass for the controls floating over content.
 haze = "2.1.0"
 coreKtx = "1.19.1"

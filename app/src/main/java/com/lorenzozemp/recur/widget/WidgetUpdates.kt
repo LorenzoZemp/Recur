@@ -17,6 +17,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
@@ -81,10 +83,16 @@ object RecurWidgets {
      */
     fun keepCurrent(context: Context, container: AppContainer) {
         scope.launch {
+            // Only watch fields that actually affect what widgets draw, so changing sort order,
+            // toolbar side or reminder settings doesn't trigger unnecessary widget redraws.
             combine(
                 container.repository.subscriptions,
-                container.preferences.preferences,
-                container.environment.environment,
+                container.preferences.preferences
+                    .map { Triple(it.appearance, it.useWallpaperColors, it.currencyCode) }
+                    .distinctUntilChanged(),
+                container.environment.environment
+                    .map { Triple(it.today, it.locale, it.firstDayOfWeek) }
+                    .distinctUntilChanged(),
             ) { _, _, _ -> }.collectLatest {
                 // Saving a subscription can write more than once; redraw after it settles.
                 delay(300)

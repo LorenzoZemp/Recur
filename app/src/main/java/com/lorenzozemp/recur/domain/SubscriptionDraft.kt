@@ -175,7 +175,14 @@ data class SubscriptionDraft(
             val isGrouping = { c: Char -> c == grouping || (grouping.isSpaceLike() && c.isSpaceLike()) }
             val wholeDigits = if (whole.any(isGrouping)) {
                 val groups = whole.split(*whole.filter(isGrouping).toSet().toCharArray())
-                val wellFormed = groups.first().length in 1..3 && groups.drop(1).all { it.length == 3 }
+                val standard = groups.first().length in 1..3 && groups.drop(1).all { it.length == 3 }
+                // Indian numbering groups the last three digits, then pairs: 1,00,000 or 12,34,567.
+                val indian = locale.country.equals("IN", ignoreCase = true) &&
+                    groups.size >= 3 &&
+                    groups.first().length in 1..2 &&
+                    groups.last().length == 3 &&
+                    groups.drop(1).dropLast(1).all { it.length == 2 }
+                val wellFormed = standard || indian
                 if (!wellFormed || !groups.all { it.all(Char::isDigit) }) return null
                 groups.joinToString("")
             } else {

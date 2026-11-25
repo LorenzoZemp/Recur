@@ -122,12 +122,14 @@ class SystemReminderNotifier(private val context: Context) : ReminderNotifier {
      * inexact alarm or a phone that was switched off can deliver "1 day before"
      * on the payment day itself, and it should then say "today".
      */
-    private fun body(reminder: DueReminder): String =
-        when (val days = ChronoUnit.DAYS.between(LocalDate.now(), reminder.paymentDate).toInt()) {
-            0 -> context.getString(R.string.reminder_body_today)
-            1 -> context.getString(R.string.reminder_body_tomorrow)
+    private fun body(reminder: DueReminder): String {
+        val days = ChronoUnit.DAYS.between(LocalDate.now(), reminder.paymentDate).toInt()
+        return when {
+            days <= 0 -> context.getString(R.string.reminder_body_today)
+            days == 1 -> context.getString(R.string.reminder_body_tomorrow)
             else -> context.resources.getQuantityString(R.plurals.reminder_body_in_days, days, days)
         }
+    }
 
     private companion object {
         const val CHANNEL_ID = "renewal_reminders"

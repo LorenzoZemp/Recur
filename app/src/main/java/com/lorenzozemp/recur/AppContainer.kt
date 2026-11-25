@@ -42,9 +42,9 @@ class AppContainer(context: Context) {
     val reminderScheduler: AlarmReminderScheduler by lazy {
         AlarmReminderScheduler(
             engine = ReminderEngine(
-                alarms = SystemReminderAlarms(context),
-                notifier = SystemReminderNotifier(context),
-                store = PrefsReminderStateStore(context),
+                alarms = SystemReminderAlarms(this.context),
+                notifier = SystemReminderNotifier(this.context),
+                store = PrefsReminderStateStore(this.context),
             ),
             repository = repository,
             preferences = preferences,

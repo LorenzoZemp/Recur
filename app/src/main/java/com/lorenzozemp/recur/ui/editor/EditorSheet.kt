@@ -458,12 +458,15 @@ private fun StartDateValue(date: LocalDate, dates: DateFormats, onChange: (Local
     DatePickerDialog(
         onDismissRequest = { isOpen = false },
         confirmButton = {
-            TextButton(onClick = {
-                picker.selectedDateMillis?.let {
-                    onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
-                }
-                isOpen = false
-            }) { Text(stringResource(R.string.action_ok)) }
+            TextButton(
+                onClick = {
+                    picker.selectedDateMillis?.let {
+                        onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    isOpen = false
+                },
+                enabled = picker.selectedDateMillis != null,
+            ) { Text(stringResource(R.string.action_ok)) }
         },
         dismissButton = { TextButton(onClick = { isOpen = false }) { Text(stringResource(R.string.action_cancel)) } },
     ) {
@@ -506,12 +509,15 @@ private fun EndDateValue(
     DatePickerDialog(
         onDismissRequest = { isOpen = false },
         confirmButton = {
-            TextButton(onClick = {
-                picker.selectedDateMillis?.let {
-                    onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
-                }
-                isOpen = false
-            }) { Text(stringResource(R.string.action_ok)) }
+            TextButton(
+                onClick = {
+                    picker.selectedDateMillis?.let {
+                        onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    isOpen = false
+                },
+                enabled = picker.selectedDateMillis != null,
+            ) { Text(stringResource(R.string.action_ok)) }
         },
         dismissButton = {
             // The dialog gives this slot room for one button, so the two share a row.

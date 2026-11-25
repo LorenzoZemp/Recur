@@ -53,6 +53,7 @@ class SystemEnvironmentSource(context: Context) : EnvironmentSource {
                 override fun onReceive(context: Context, intent: Intent) = refresh()
             },
             changes,
+            Context.RECEIVER_NOT_EXPORTED,
         )
     }
 

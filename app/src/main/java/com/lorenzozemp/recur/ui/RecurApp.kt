@@ -50,12 +50,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -212,7 +214,7 @@ fun RecurApp(viewModel: RecurViewModel) {
                 )
             }
 
-            TopEdge(scrolled = topEdge.scrolled, modifier = Modifier.align(Alignment.TopCenter))
+            TopEdge(edge = topEdge, modifier = Modifier.align(Alignment.TopCenter))
 
             Box(
                 Modifier
@@ -273,44 +275,60 @@ private fun TabContent(
     showEndedPayments: Boolean,
     onShowEndedPayments: (Boolean) -> Unit,
 ) {
-    // Each screen scrolls its own list; the top edge frosts once it moves.
-    when (tab) {
-        RecurTab.Home -> HomeScreen(
-            listState = rememberLazyListState().also { if (state.isEmpty) topEdge.followNothing() else topEdge.follow(it) },
-            state = state,
-            contentPadding = listPadding,
-            onOpen = viewModel::presentDetail,
-            onEdit = viewModel::presentEdit,
-            onDelete = viewModel::delete,
-            showEnded = showEndedPayments,
-            onShowEndedChange = onShowEndedPayments,
-        )
-        RecurTab.Spending -> SpendingScreen(
-            listState = rememberLazyListState().also { topEdge.follow(it) },
-            state = state,
-            contentPadding = listPadding,
-            onOpen = viewModel::presentDetail,
-        )
-        RecurTab.Settings -> SettingsDestination(
-            state = state,
-            viewModel = viewModel,
-            topEdge = topEdge,
-            listPadding = listPadding,
-            showPrivacy = showPrivacy,
-            onShowPrivacy = onShowPrivacy,
-        )
-        RecurTab.Calendar -> CalendarScreen(
-            listState = rememberLazyListState().also { topEdge.follow(it) },
-            state = state,
-            contentPadding = listPadding,
-            actions = CalendarActions(
-                onMoveMonth = viewModel::moveCalendarMonth,
-                onSelectDate = viewModel::selectCalendarDate,
-                onMinimizedChange = viewModel::setCalendarMinimized,
-                onToday = viewModel::showCalendarToday,
-                onOpen = viewModel::presentDetail,
-            ),
-        )
+    // Preserves each tab's scroll position while visiting another tab.
+    val tabStates = rememberSaveableStateHolder()
+    tabStates.SaveableStateProvider(tab) {
+        // Each screen scrolls its own list; the top edge frosts once it moves.
+        when (tab) {
+            RecurTab.Home -> {
+                val listState = rememberLazyListState()
+                SideEffect { if (state.isEmpty) topEdge.followNothing() else topEdge.follow(listState) }
+                HomeScreen(
+                    listState = listState,
+                    state = state,
+                    contentPadding = listPadding,
+                    onOpen = viewModel::presentDetail,
+                    onEdit = viewModel::presentEdit,
+                    onDelete = viewModel::delete,
+                    showEnded = showEndedPayments,
+                    onShowEndedChange = onShowEndedPayments,
+                )
+            }
+            RecurTab.Spending -> {
+                val listState = rememberLazyListState()
+                SideEffect { topEdge.follow(listState) }
+                SpendingScreen(
+                    listState = listState,
+                    state = state,
+                    contentPadding = listPadding,
+                    onOpen = viewModel::presentDetail,
+                )
+            }
+            RecurTab.Settings -> SettingsDestination(
+                state = state,
+                viewModel = viewModel,
+                topEdge = topEdge,
+                listPadding = listPadding,
+                showPrivacy = showPrivacy,
+                onShowPrivacy = onShowPrivacy,
+            )
+            RecurTab.Calendar -> {
+                val listState = rememberLazyListState()
+                SideEffect { topEdge.follow(listState) }
+                CalendarScreen(
+                    listState = listState,
+                    state = state,
+                    contentPadding = listPadding,
+                    actions = CalendarActions(
+                        onMoveMonth = viewModel::moveCalendarMonth,
+                        onSelectDate = viewModel::selectCalendarDate,
+                        onMinimizedChange = viewModel::setCalendarMinimized,
+                        onToday = viewModel::showCalendarToday,
+                        onOpen = viewModel::presentDetail,
+                    ),
+                )
+            }
+        }
     }
 }
 
@@ -376,7 +394,7 @@ private fun SettingsDestination(
                     hasHinge = context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
                 )
                 val scroll = rememberScrollState()
-                if (!showPrivacy) topEdge.follow(scroll)
+                SideEffect { if (!showPrivacy) topEdge.follow(scroll) }
                 SettingsScreen(
                     scrollState = scroll,
                     state = state,
@@ -427,7 +445,7 @@ private fun SettingsDestination(
                     },
             ) {
                 val scroll = rememberScrollState()
-                if (showPrivacy) topEdge.follow(scroll)
+                SideEffect { if (showPrivacy) topEdge.follow(scroll) }
                 PrivacyScreen(
                     scrollState = scroll,
                     contentPadding = listPadding,
@@ -547,12 +565,35 @@ internal fun PaperSheet(
 @Composable
 private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    // Keep the last sheet mounted while it slides away, so Close, Save and Delete animate cleanly.
+    var rendered by remember { mutableStateOf<SheetState?>(null) }
+    if (state.sheet != null) rendered = state.sheet
+    val sheet = rendered ?: return
+    val latestSheet by rememberUpdatedState(state.sheet)
 
-    when (val sheet = state.sheet) {
+    when (sheet) {
         is SheetState.Detail -> {
+            val sheetState = rememberFullHeightSheetState()
+            var wasClosing by remember { mutableStateOf(false) }
+            LaunchedEffect(state.sheet == null) {
+                if (state.sheet == null) {
+                    wasClosing = true
+                    try {
+                        if (sheetState.isVisible) sheetState.hide()
+                    } finally {
+                        if (latestSheet == null) rendered = null
+                    }
+                } else if (wasClosing) {
+                    wasClosing = false
+                    sheetState.expand()
+                }
+            }
             PaperSheet(
-                onDismissRequest = viewModel::dismissSheet,
-                sheetState = rememberFullHeightSheetState(),
+                onDismissRequest = {
+                    rendered = null
+                    viewModel.dismissSheet()
+                },
+                sheetState = sheetState,
                 fullHeight = true,
                 containerColor = colors.surfaceContainerLow,
                 underNavigationBar = true,
@@ -574,15 +615,40 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
             // Swiping down, the back gesture and the close button all come
             // here, so unsaved typing is never lost without being asked.
             val requestClose = { if (editor.hasUnsavedChanges) askToDiscard = true else viewModel.dismissSheet() }
-            val unsaved by androidx.compose.runtime.rememberUpdatedState(editor.hasUnsavedChanges)
+            val unsaved by rememberUpdatedState(editor.hasUnsavedChanges)
+            val sheetState = rememberFullHeightSheetState { target ->
+                val closing = target == SheetValue.Hidden
+                val blocked = closing && unsaved && latestSheet != null
+                if (blocked) askToDiscard = true
+                !blocked
+            }
+            var wasClosing by remember { mutableStateOf(false) }
+            LaunchedEffect(state.sheet == null) {
+                if (state.sheet == null) {
+                    wasClosing = true
+                    try {
+                        if (sheetState.isVisible) sheetState.hide()
+                    } finally {
+                        if (latestSheet == null) rendered = null
+                    }
+                } else if (wasClosing) {
+                    wasClosing = false
+                    sheetState.expand()
+                }
+            }
 
             PaperSheet(
-                onDismissRequest = requestClose,
-                sheetState = rememberFullHeightSheetState { target ->
-                    val closing = target == SheetValue.Hidden
-                    if (closing && unsaved) askToDiscard = true
-                    !(closing && unsaved)
+                onDismissRequest = {
+                    when {
+                        latestSheet == null -> rendered = null
+                        editor.hasUnsavedChanges -> askToDiscard = true
+                        else -> {
+                            rendered = null
+                            viewModel.dismissSheet()
+                        }
+                    }
                 },
+                sheetState = sheetState,
                 fullHeight = true,
                 // The editor is a full screen of paper, so it uses the paper colour, not the card colour.
                 containerColor = colors.surface,
@@ -596,9 +662,8 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                     actions = EditorActions(
                         onClose = requestClose,
                         onSave = {
-                            // A new subscription lands on Home, where it will appear.
-                            if (editor.isNew && editor.draft.validated(state.environment.locale, state.money.maxPrice) != null) onSaved()
-                            viewModel.saveEditor()
+                            // A new subscription lands on Home once the save succeeds.
+                            viewModel.saveEditor(onSaved = { if (editor.isNew) onSaved() })
                         },
                         onDelete = { editor.editingId?.let(viewModel::delete) },
                         onChangeEmoji = { isPickingEmoji = true },
@@ -645,8 +710,6 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 )
             }
         }
-
-        null -> Unit
     }
 }
 

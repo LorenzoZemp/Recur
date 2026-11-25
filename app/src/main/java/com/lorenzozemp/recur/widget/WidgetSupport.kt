@@ -5,10 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.core.graphics.createBitmap
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -199,12 +201,18 @@ internal class TextPicture(val text: String, val bitmap: Bitmap, val width: Dp, 
 
 private const val MaxFontScale = 1.3f
 
+@Volatile
+private var cachedFlexFont: Typeface? = null
+
+private fun flexFont(context: Context): Typeface =
+    cachedFlexFont ?: context.resources.getFont(R.font.google_sans_flex).also { cachedFlexFont = it }
+
 private fun textPaint(context: Context, sizeSp: Float, cut: Cut): TextPaint {
     // Text follows the phone's font-size setting, so the pictures do too, up
     // to a point: beyond this a large setting would push them out of the widget.
     val fontScale = context.resources.configuration.fontScale.coerceAtMost(MaxFontScale)
     return TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-        typeface = context.resources.getFont(R.font.google_sans_flex)
+        typeface = flexFont(context)
         fontVariationSettings = cut.settings
         textSize = sizeSp * context.resources.displayMetrics.density * fontScale
         // Every digit the same width, so amounts don't shift as they change.
@@ -245,7 +253,7 @@ internal fun textPicture(
         .setAlignment(if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
         .setIncludePad(false)
         .build()
-    val bitmap = Bitmap.createBitmap(layout.width, layout.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(layout.width, layout.height.coerceAtLeast(1))
     layout.draw(Canvas(bitmap))
     return TextPicture(text, bitmap, (layout.width / density).dp, (layout.height / density).dp)
 }
@@ -278,10 +286,15 @@ internal fun amountPicture(
 
 /** Shows a [TextPicture], tinted with [color]. */
 @Composable
-internal fun Picture(picture: TextPicture, color: ColorProvider, modifier: GlanceModifier = GlanceModifier) {
+internal fun Picture(
+    picture: TextPicture,
+    color: ColorProvider,
+    modifier: GlanceModifier = GlanceModifier,
+    contentDescription: String? = picture.text,
+) {
     Image(
         provider = ImageProvider(picture.bitmap),
-        contentDescription = picture.text,
+        contentDescription = contentDescription,
         colorFilter = ColorFilter.tint(color),
         modifier = modifier.width(picture.width).height(picture.height),
     )
@@ -299,8 +312,14 @@ internal fun WidgetText(
     maxLines: Int = 1,
     centered: Boolean = false,
     shrinkToFit: Boolean = false,
+    contentDescription: String? = text,
 ) {
-    Picture(textPicture(LocalContext.current, text, size, cut, maxWidth, maxLines, centered, shrinkToFit), color, modifier)
+    Picture(
+        textPicture(LocalContext.current, text, size, cut, maxWidth, maxLines, centered, shrinkToFit),
+        color,
+        modifier,
+        contentDescription = contentDescription,
+    )
 }
 
 /**

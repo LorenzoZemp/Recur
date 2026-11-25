@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -136,7 +137,8 @@ fun CalendarCard(
     }
 
     // The half-way point decides which state takes taps and is read by TalkBack.
-    val showsMinimized = progress.value >= 0.5f
+    // Through derivedStateOf, so dragging only recomposes when crossing 0.5 rather than every frame.
+    val showsMinimized by remember { derivedStateOf { progress.value >= 0.5f } }
 
     Column(
         modifier = modifier

@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.core.graphics.createBitmap
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
@@ -168,14 +169,25 @@ class CloverWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CloverWidget()
 }
 
+private val shapeBitmapCache = object : LinkedHashMap<Pair<RoundedPolygon, Int>, Bitmap>(8, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<RoundedPolygon, Int>, Bitmap>): Boolean = size > 8
+}
+
 /** Draws a Material shape in white, filling a square picture [pixels] wide. */
 private fun shapeBitmap(shape: RoundedPolygon, pixels: Int): Bitmap {
+    val key = shape to pixels
+    synchronized(shapeBitmapCache) {
+        shapeBitmapCache[key]?.let { return it }
+    }
     val path = shape.toPath()
     // Material shapes are defined on a tiny square; stretch this one to the picture.
     val bounds = RectF().also { path.computeBounds(it, true) }
     val target = RectF(0f, 0f, pixels.toFloat(), pixels.toFloat())
     path.transform(Matrix().apply { setRectToRect(bounds, target, Matrix.ScaleToFit.CENTER) })
-    val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(pixels, pixels)
     Canvas(bitmap).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+    synchronized(shapeBitmapCache) {
+        shapeBitmapCache[key] = bitmap
+    }
     return bitmap
 }

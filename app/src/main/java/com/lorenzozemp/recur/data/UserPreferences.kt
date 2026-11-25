@@ -5,12 +5,15 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lorenzozemp.recur.domain.CurrencyChoices
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 
 /** Light, dark, or whatever the phone is set to. */
 enum class AppAppearance(val storageKey: String) {
@@ -62,7 +65,11 @@ private val Context.recurDataStore: DataStore<Preferences> by preferencesDataSto
 class DataStorePreferencesStore(private val dataStore: DataStore<Preferences>) : PreferencesStore {
     constructor(context: Context) : this(context.recurDataStore)
 
-    override val preferences: Flow<UserPreferences> = dataStore.data.map { stored ->
+    override val preferences: Flow<UserPreferences> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { stored ->
         UserPreferences(
             appearance = AppAppearance.fromStorageKey(stored[Keys.appearance]),
             sortOrder = SubscriptionSortOrder.fromStorageKey(stored[Keys.sortOrder]),
