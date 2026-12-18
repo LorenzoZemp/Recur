@@ -90,7 +90,6 @@ class BillingAnalytics(
         val seenIds = mutableSetOf<UUID>()
         var total = 0.0
         var paymentCount = 0
-        var subscriptionCount = 0
         for (subscription in subscriptions) {
             if (subscription.price <= 0 || !seenIds.add(subscription.id)) continue
             val count = BillingSchedule.occurrenceCount(
@@ -100,13 +99,11 @@ class BillingAnalytics(
             if (count == 0) continue
             total += count * subscription.price
             paymentCount += count
-            subscriptionCount += 1
         }
         return RemainingMonthSummary(
             throughDate = month.atEndOfMonth(),
             total = total,
             paymentCount = paymentCount,
-            subscriptionCount = subscriptionCount,
         )
     }
 
@@ -149,7 +146,6 @@ data class RemainingMonthSummary(
     val throughDate: LocalDate,
     val total: Double,
     val paymentCount: Int,
-    val subscriptionCount: Int,
 )
 
 /** One subscription's share of the yearly total. */

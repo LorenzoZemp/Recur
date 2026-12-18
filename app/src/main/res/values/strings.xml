@@ -189,6 +189,7 @@
     <string name="editor_add_title">Add payment</string>
     <string name="editor_edit_title">Edit payment</string>
     <string name="editor_name">Name</string>
+    <string name="editor_name_placeholder">Netflix</string>
     <string name="editor_billing_details">Payment details</string>
     <!-- %1$s is a currency code such as AUD. -->
     <string name="editor_price">Amount (%1$s)</string>
@@ -250,7 +251,7 @@
     <string name="emoji_entertainment_camera">Video camera</string>
     <string name="emoji_entertainment_popcorn">Popcorn</string>
     <string name="emoji_entertainment_ticket">Ticket</string>
-    <string name="emoji_entertainment_theater">Theater</string>
+    <string name="emoji_entertainment_theater">Theatre</string>
     <string name="emoji_entertainment_arcade">Arcade games</string>
     <string name="emoji_entertainment_dice">Dice</string>
     <string name="emoji_entertainment_film">Film frames</string>
@@ -283,7 +284,7 @@
     <string name="emoji_food_apple">Apple</string>
     <string name="emoji_food_wine">Wine</string>
     <string name="emoji_food_burger">Food</string>
-    <string name="emoji_travel_airplane">Airplane</string>
+    <string name="emoji_travel_airplane">Aeroplane</string>
     <string name="emoji_travel_car">Car</string>
     <string name="emoji_travel_train">Train</string>
     <string name="emoji_travel_bus">Bus</string>

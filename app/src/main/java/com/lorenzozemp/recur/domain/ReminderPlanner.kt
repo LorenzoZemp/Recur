@@ -9,7 +9,6 @@ import java.util.UUID
 data class DueReminder(
     val subscriptionId: UUID,
     val name: String,
-    val timing: RenewalReminderTiming,
     val paymentDate: LocalDate,
     val deliverAt: LocalDateTime,
 )
@@ -57,7 +56,6 @@ object ReminderPlanner {
                 DueReminder(
                     subscriptionId = subscription.id,
                     name = subscription.name,
-                    timing = subscription.reminderTiming,
                     paymentDate = payment,
                     deliverAt = payment.minusDays(daysBefore.toLong()).atTime(time),
                 )

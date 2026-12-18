@@ -67,6 +67,8 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
     private var beer: ProductDetails? = null
     // Serialises refreshes from startup and foreground so beer loading and consumption never overlap.
     private val refreshMutex = Mutex()
+    // Tokens already consumed in this process, guarded by refreshMutex to prevent duplicate Thanks.
+    private val consumedTokens = mutableSetOf<String>()
 
     private val client = BillingClient.newBuilder(context.applicationContext)
         .setListener { result, purchases -> onPurchasesUpdated(result, purchases) }
@@ -111,7 +113,7 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
                 val params = QueryPurchasesParams.newBuilder().setProductType(ProductType.INAPP).build()
                 val owned = client.queryPurchasesAsync(params)
                 if (owned.billingResult.responseCode == BillingResponseCode.OK) {
-                    owned.purchasesList.filter { it.isBeer }.forEach { consume(it) }
+                    owned.purchasesList.filter { it.isBeer }.forEach { consumeAndThank(it) }
                 }
             }
         }
@@ -138,20 +140,30 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
         }
         // A cancelled sheet or a failed payment needs no message; Google Play already explained.
         if (result.responseCode != BillingResponseCode.OK) return
-        purchases.orEmpty().filter { it.isBeer }.forEach { purchase ->
-            when (purchase.purchaseState) {
-                Purchase.PurchaseState.PURCHASED -> scope.launch { if (consume(purchase)) _events.tryEmit(TipEvent.Thanks) }
-                Purchase.PurchaseState.PENDING -> _events.tryEmit(TipEvent.Pending)
-                else -> Unit
+        val beerPurchases = purchases.orEmpty().filter { it.isBeer }
+        beerPurchases
+            .filter { it.purchaseState == Purchase.PurchaseState.PENDING }
+            .forEach { _events.tryEmit(TipEvent.Pending) }
+        val purchased = beerPurchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+        if (purchased.isNotEmpty()) {
+            scope.launch {
+                refreshMutex.withLock {
+                    purchased.forEach { consumeAndThank(it) }
+                }
             }
         }
     }
 
-    /** Consuming completes the purchase and lets the same beer be bought again. */
-    private suspend fun consume(purchase: Purchase): Boolean {
-        if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return false
-        val params = ConsumeParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
-        return client.consumePurchase(params).billingResult.responseCode == BillingResponseCode.OK
+    /** Consuming completes the purchase and lets the same beer be bought again. Must run under [refreshMutex]. */
+    private suspend fun consumeAndThank(purchase: Purchase) {
+        if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
+        val token = purchase.purchaseToken
+        if (token in consumedTokens) return
+        val params = ConsumeParams.newBuilder().setPurchaseToken(token).build()
+        if (client.consumePurchase(params).billingResult.responseCode == BillingResponseCode.OK) {
+            consumedTokens += token
+            _events.tryEmit(TipEvent.Thanks)
+        }
     }
 
     private val Purchase.isBeer: Boolean get() = BEER_PRODUCT_ID in products

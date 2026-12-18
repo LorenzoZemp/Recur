@@ -20,10 +20,12 @@ interface ReminderNotifier {
     fun clearAll()
 }
 
-/** The two facts the engine must remember between runs, since its process may be gone by then. */
+/** The facts the engine must remember between runs, since its process may be gone by then. */
 interface ReminderStateStore {
     /** Everything due up to this moment has been dealt with. */
     var lastCheckedAt: Instant?
+    /** The wall-clock checkpoint of what has already been dealt with. */
+    var lastCheckedLocal: LocalDateTime?
     /** When the pending alarm is meant to fire, or null when there is none. */
     var scheduledFor: Instant?
 }
@@ -63,6 +65,7 @@ class ReminderEngine(
             // Forget the checkpoint too, so turning reminders back on later
             // starts from that moment instead of replaying what was missed.
             store.lastCheckedAt = null
+            store.lastCheckedLocal = null
             return
         }
 
@@ -72,18 +75,25 @@ class ReminderEngine(
 
         val scheduledFor = store.scheduledFor
         val lastChecked = store.lastCheckedAt
+        val lastLocal = store.lastCheckedLocal ?: lastChecked?.let { LocalDateTime.ofInstant(it, zoneId) }
+        val effectiveNow = if (lastChecked != null && instant >= lastChecked && lastLocal != null) {
+            maxOf(nowLocal, lastLocal)
+        } else {
+            nowLocal
+        }
         // Only an alarm that was actually pending can be overdue. Without this
         // check, saving a subscription at 3pm would announce its 9am reminder.
-        if (scheduledFor != null && scheduledFor <= instant && lastChecked != null) {
+        if (scheduledFor != null && scheduledFor <= instant && lastLocal != null) {
             ReminderPlanner
-                .dueBetween(subscriptions, LocalDateTime.ofInstant(lastChecked, zoneId), nowLocal)
+                .dueBetween(subscriptions, lastLocal, effectiveNow)
                 // A reminder that arrives after its payment date is just noise.
                 .filter { it.paymentDate >= nowLocal.toLocalDate() }
                 .forEach(notifier::post)
         }
         store.lastCheckedAt = instant
+        store.lastCheckedLocal = effectiveNow
 
-        val next = ReminderPlanner.nextDelivery(subscriptions, nowLocal)?.atZone(zoneId)?.toInstant()
+        val next = ReminderPlanner.nextDelivery(subscriptions, effectiveNow)?.atZone(zoneId)?.toInstant()
         if (next != null) alarms.schedule(next) else alarms.cancel()
         store.scheduledFor = next
     }

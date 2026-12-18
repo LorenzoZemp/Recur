@@ -20,20 +20,19 @@ class ReminderEngineTest {
 
     private val alarms = object : ReminderAlarms {
         var scheduled: Instant? = null
-        var cancelCount = 0
         override fun schedule(at: Instant) { scheduled = at }
-        override fun cancel() { scheduled = null; cancelCount++ }
+        override fun cancel() { scheduled = null }
     }
     private val notifier = object : ReminderNotifier {
         var permitted = true
         val posted = mutableListOf<DueReminder>()
-        var cleared = 0
         override fun canPost() = permitted
         override fun post(reminder: DueReminder) { posted += reminder }
-        override fun clearAll() { cleared++ }
+        override fun clearAll() = Unit
     }
     private val store = object : ReminderStateStore {
         override var lastCheckedAt: Instant? = null
+        override var lastCheckedLocal: LocalDateTime? = null
         override var scheduledFor: Instant? = null
     }
     private val engine = ReminderEngine(alarms, notifier, store, now = { now }, zone = { zone })
@@ -172,5 +171,26 @@ class ReminderEngineTest {
 
         assertEquals(at(2026, 10, 8, 9, 0, zone), alarms.scheduled)
         assertTrue(notifier.posted.isEmpty())
+    }
+
+    @Test fun flyingWestAfterNineOClockDoesNotReplayTodaysReminder() {
+        engine.sync(listOf(spotify), enabled = true)
+
+        // 9:04 in Melbourne: today's reminder fires and next month's is scheduled.
+        now = at(2026, 10, 8, 9, 4)
+        engine.sync(listOf(spotify), enabled = true)
+        assertEquals(listOf("Spotify"), notifier.posted.map { it.name })
+
+        // An hour later, landing in Perth (7:04 local): still before 9:00 locally,
+        // yet today's reminder must not be scheduled or posted a second time.
+        now = at(2026, 10, 8, 10, 4)
+        zone = ZoneId.of("Australia/Perth")
+        engine.sync(listOf(spotify), enabled = true)
+        assertEquals(at(2026, 11, 8, 9, 0, zone), alarms.scheduled)
+
+        // 9:05 in Perth: nothing else fires for October 8.
+        now = at(2026, 10, 8, 9, 5, zone)
+        engine.sync(listOf(spotify), enabled = true)
+        assertEquals(listOf("Spotify"), notifier.posted.map { it.name })
     }
 }

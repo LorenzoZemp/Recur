@@ -214,7 +214,7 @@ private fun textPaint(context: Context, sizeSp: Float, cut: Cut): TextPaint {
     return TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         typeface = flexFont(context)
         fontVariationSettings = cut.settings
-        textSize = sizeSp * context.resources.displayMetrics.density * fontScale
+        textSize = sizeSp.coerceAtLeast(1f) * context.resources.displayMetrics.density * fontScale
         // Every digit the same width, so amounts don't shift as they change.
         fontFeatureSettings = "tnum"
         // White, so the widget can tint it with the theme's text colour.
@@ -240,8 +240,8 @@ internal fun textPicture(
     val density = context.resources.displayMetrics.density
     var paint = textPaint(context, sizeSp, cut)
     var natural = ceil(Layout.getDesiredWidth(text, paint)).toInt()
-    val limit = maxWidth?.let { (it.value * density).toInt() } ?: natural
-    if (shrinkToFit && natural > limit) {
+    val limit = maxWidth?.let { (it.value * density).toInt().coerceAtLeast(1) } ?: natural.coerceAtLeast(1)
+    if (shrinkToFit && natural > limit && natural > 0) {
         // A short label reads better a little smaller than cut off. Only so
         // far, though: below about three quarters it gets too small to read.
         paint = textPaint(context, sizeSp * (limit.toFloat() / natural).coerceAtLeast(0.75f), cut)
@@ -253,7 +253,7 @@ internal fun textPicture(
         .setAlignment(if (centered) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
         .setIncludePad(false)
         .build()
-    val bitmap = createBitmap(layout.width, layout.height.coerceAtLeast(1))
+    val bitmap = createBitmap(layout.width.coerceAtLeast(1), layout.height.coerceAtLeast(1))
     layout.draw(Canvas(bitmap))
     return TextPicture(text, bitmap, (layout.width / density).dp, (layout.height / density).dp)
 }
@@ -274,14 +274,15 @@ internal fun amountPicture(
     largest: Float,
     smallestWithCents: Float,
 ): TextPicture {
-    val available = maxWidth.value * context.resources.displayMetrics.density
+    val available = (maxWidth.value * context.resources.displayMetrics.density).coerceAtLeast(1f)
     // Width grows in step with size, so one measurement gives the size that exactly fills the width.
     fun sizeThatFills(text: String): Float {
         val reference = 40f
-        return reference * available / Layout.getDesiredWidth(text, textPaint(context, reference, Cut.Figure))
+        val desired = Layout.getDesiredWidth(text, textPaint(context, reference, Cut.Figure)).coerceAtLeast(1f)
+        return reference * available / desired
     }
     val text = money.fitted(amount) { sizeThatFills(it) >= smallestWithCents }
-    return textPicture(context, text, minOf(largest, sizeThatFills(text)), Cut.Figure)
+    return textPicture(context, text, minOf(largest, sizeThatFills(text)).coerceAtLeast(1f), Cut.Figure)
 }
 
 /** Shows a [TextPicture], tinted with [color]. */

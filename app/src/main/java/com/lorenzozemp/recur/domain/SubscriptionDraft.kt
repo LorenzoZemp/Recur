@@ -79,8 +79,8 @@ data class SubscriptionDraft(
         val emojiError: SubscriptionDraftError?,
         val endDateError: SubscriptionDraftError?,
     ) {
-        val firstError: SubscriptionDraftError? get() = nameError ?: priceError ?: emojiError ?: endDateError
-        val isValid: Boolean get() = firstError == null
+        val isValid: Boolean
+            get() = nameError == null && priceError == null && emojiError == null && endDateError == null
     }
 
     companion object {

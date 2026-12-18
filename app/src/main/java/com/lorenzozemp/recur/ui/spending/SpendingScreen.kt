@@ -176,7 +176,7 @@ private fun ContributionRow(
             // The flat bar on purpose: Material's wavy one means "working on it".
             LinearProgressIndicator(
                 progress = { contribution.share.toFloat() },
-                modifier = Modifier.fillMaxWidth().height(RecurDimens.shareBar).padding(top = 0.dp),
+                modifier = Modifier.fillMaxWidth().height(RecurDimens.shareBar),
                 color = colors.primary,
                 trackColor = colors.secondaryContainer,
                 strokeCap = StrokeCap.Round,

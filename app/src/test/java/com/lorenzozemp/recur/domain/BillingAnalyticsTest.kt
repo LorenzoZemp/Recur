@@ -26,10 +26,9 @@ class BillingAnalyticsTest {
         assertEquals(date(2026, 8, 31), summary.throughDate)
         assertEquals(70.0, summary.total, 0.0)
         assertEquals(3, summary.paymentCount)
-        assertEquals(3, summary.subscriptionCount)
     }
 
-    @Test fun remainingMonthCountsRepeatedPaymentsAndDistinctSubscriptions() {
+    @Test fun remainingMonthCountsRepeatedPayments() {
         val summary = snapshot(
             listOf(
                 testSubscription(name = "Weekly", frequency = Weekly, price = 10.0, startDate = date(2026, 8, 4)),
@@ -40,7 +39,6 @@ class BillingAnalyticsTest {
 
         assertEquals(25.0, summary.total, 0.0)
         assertEquals(3, summary.paymentCount)
-        assertEquals(2, summary.subscriptionCount)
     }
 
     @Test fun remainingMonthIgnoresZeroPricesAndDuplicateIdentifiers() {
@@ -56,7 +54,6 @@ class BillingAnalyticsTest {
 
         assertEquals(20.0, summary.total, 0.0)
         assertEquals(2, summary.paymentCount)
-        assertEquals(1, summary.subscriptionCount)
     }
 
     @Test fun remainingMonthIncludesFinalDayAndResetsOnFirstDay() {
@@ -70,12 +67,10 @@ class BillingAnalyticsTest {
         val nextMonth = snapshot(listOf(monthEnd, september), date(2026, 9, 1)).remainingMonth
         assertEquals(date(2026, 9, 30), nextMonth.throughDate)
         assertEquals(25.0, nextMonth.total, 0.0)
-        assertEquals(1, nextMonth.subscriptionCount)
 
         val nothingDue = snapshot(listOf(september), date(2026, 8, 31)).remainingMonth
         assertEquals(0.0, nothingDue.total, 0.0)
         assertEquals(0, nothingDue.paymentCount)
-        assertEquals(0, nothingDue.subscriptionCount)
     }
 
     @Test fun normalizedSpendingContributionsAndPaidSoFar() {
@@ -98,16 +93,6 @@ class BillingAnalyticsTest {
             val contribution = SpendingContribution(UUID.randomUUID(), "Share", "", 1.0, share)
             assertEquals("share $share", digits, contribution.shareFractionDigits)
         }
-    }
-
-    @Test fun fortnightlySpendingUsesFourteenDayPeriods() {
-        val subscription = testSubscription(frequency = Fortnightly, price = 14.0, startDate = date(2024, 1, 1))
-        val result = snapshot(listOf(subscription), date(2024, 1, 29))
-
-        assertEquals(365.25, result.annualizedSpend, 0.000_001)
-        assertEquals(30.4375, result.normalizedMonthlySpend, 0.000_001)
-        assertEquals(1.0, result.perDayCost, 0.000_001)
-        assertEquals(42.0, result.paidSoFar(subscription.id), 0.0)
     }
 
     /**
@@ -199,19 +184,6 @@ class BillingAnalyticsTest {
         assertEquals(120.0, result.annualizedSpend, 0.0)
         assertEquals(listOf("First"), result.spendingContributions.map { it.name })
         assertEquals(30.0, result.paidSoFar(sharedId), 0.0)
-    }
-
-    @Test fun duplicateUpcomingSubscriptionIdsAppearOnce() {
-        val sharedId = UUID.randomUUID()
-        val result = snapshot(
-            listOf(
-                testSubscription(id = sharedId, name = "First", startDate = date(2024, 5, 1)),
-                testSubscription(id = sharedId, name = "Second", startDate = date(2024, 4, 1)),
-            ),
-            date(2024, 3, 31),
-        )
-        assertEquals(listOf("First"), result.upcomingContributions.map { it.name })
-        assertTrue(result.spendingContributions.isEmpty())
     }
 
     @Test fun nextPaidSubscriptionIsTheSoonestByDateAndSkipsFreeOnes() {

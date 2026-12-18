@@ -93,19 +93,15 @@ internal val RecurDarkColors: ColorScheme = darkColorScheme(
 /** The few Recur colours that have no slot in Material's [ColorScheme]. */
 @Immutable
 data class RecurExtraColors(
-    /** State layer on a pressed row: primary at 12%. */
-    val statePress: Color,
     /** Calendar days outside the displayed month. Deliberately low contrast. */
     val textFaint: Color,
 )
 
 internal val RecurLightExtraColors = RecurExtraColors(
-    statePress = Color(0x1F5E6A48),
     textFaint = Color(0x736B6154),
 )
 
 internal val RecurDarkExtraColors = RecurExtraColors(
-    statePress = Color(0x1FADBD89),
     textFaint = Color(0x73B9AE9D),
 )
 

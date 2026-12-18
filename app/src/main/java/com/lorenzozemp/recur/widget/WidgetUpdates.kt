@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import com.lorenzozemp.recur.AppContainer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -96,7 +97,8 @@ object RecurWidgets {
             ) { _, _, _ -> }.collectLatest {
                 // Saving a subscription can write more than once; redraw after it settles.
                 delay(300)
-                updateAll(context)
+                runCatching { updateAll(context) }
+                    .onFailure { if (it is CancellationException) throw it }
             }
         }
     }
@@ -125,7 +127,8 @@ class WidgetRefreshReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                RecurWidgets.updateAll(context)
+                runCatching { RecurWidgets.updateAll(context) }
+                    .onFailure { if (it is CancellationException) throw it }
             } finally {
                 pending.finish()
             }

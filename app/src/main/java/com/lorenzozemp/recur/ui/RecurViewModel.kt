@@ -194,11 +194,9 @@ class RecurViewModel(
 
     // region Sheets
 
-    fun presentAdd(name: String = "") {
-        val draft = SubscriptionDraft(
-            name = SubscriptionDraft.sanitizeNameInput(name),
-            startDate = state.value.today,
-        )
+    fun presentAdd() {
+        if (hasUnsavedEditor()) return
+        val draft = SubscriptionDraft(startDate = state.value.today)
         openSheet(SheetRoute.Editor(EditorState(editingId = null, draft = draft, initialDraft = draft)))
     }
 

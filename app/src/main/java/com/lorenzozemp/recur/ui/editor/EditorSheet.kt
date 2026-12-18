@@ -1,6 +1,5 @@
 package com.lorenzozemp.recur.ui.editor
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,21 +19,16 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -124,7 +118,6 @@ class EditorActions(
 )
 
 /** The add and edit form. The draft lives in the view model; this only draws it. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EditorSheetContent(
     editor: EditorState,
@@ -206,7 +199,7 @@ fun EditorSheetContent(
                     onValueChange = actions.onName,
                     tidy = { _, typed -> SubscriptionDraft.sanitizeNameInput(typed) },
                     label = stringResource(R.string.editor_name),
-                    placeholder = "Netflix",
+                    placeholder = stringResource(R.string.editor_name_placeholder),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next,
                     ),

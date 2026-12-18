@@ -279,7 +279,6 @@ fun SettingsScreen(
             onDismissRequest = { isPickingCurrency = false },
             sheetState = sheetState,
             fullHeight = false,
-            underNavigationBar = true,
         ) {
             CurrencyPickerContent(
                 locale = state.environment.locale,
@@ -486,10 +485,12 @@ private fun NotificationsOffDialog(onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
-                context.startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                )
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    )
+                }
             }) { Text(stringResource(R.string.notifications_open_settings)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },

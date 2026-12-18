@@ -19,10 +19,3 @@ interface ReminderScheduling {
     /** Removes reminders the person has already seen by opening the app. */
     fun clearDelivered()
 }
-
-/** Does nothing; stands in until reminders are built and in previews. */
-object NoReminders : ReminderScheduling {
-    override fun canPostReminders() = false
-    override suspend fun reconcile(subscriptions: List<Subscription>, enabled: Boolean) = Unit
-    override fun clearDelivered() = Unit
-}

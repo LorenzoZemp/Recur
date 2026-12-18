@@ -253,7 +253,7 @@ class CalendarWidget : GlanceAppWidget() {
             val amount = textPicture(context, if (total == 0.0) data.money.formatWhole(0.0) else data.money.format(total), 20f, Cut.Figure)
             val hasEmoji = payments.isNotEmpty()
             // Whatever the amount and emoji leave is what the name may use before it is cut short.
-            val textWidth = LocalSize.current.width - Padding * 2 - 28.dp - amount.width - 8.dp - if (hasEmoji) 42.dp else 0.dp
+            val textWidth = (LocalSize.current.width - Padding * 2 - 28.dp - amount.width - 8.dp - if (hasEmoji) 42.dp else 0.dp).coerceAtLeast(1.dp)
             payments.firstOrNull()?.let {
                 Emoji(it.emoji, 22.sp)
                 Spacer(GlanceModifier.width(10.dp))

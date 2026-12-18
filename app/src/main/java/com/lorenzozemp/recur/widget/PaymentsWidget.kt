@@ -64,7 +64,7 @@ class PaymentsWidget : GlanceAppWidget() {
         val colors = LocalWidgetColors.current
         val size = LocalSize.current
         val summary = data.summary()
-        val inner = size.width - Padding * 2
+        val inner = (size.width - Padding * 2).coerceAtLeast(1.dp)
         // The list needs room for a name beside the total, or it isn't worth showing.
         val showsList = size.width >= ListBreakpoint && summary.hasSubscriptions
 
@@ -81,7 +81,7 @@ class PaymentsWidget : GlanceAppWidget() {
                 val totalWidth = (inner * 0.38f).coerceIn(100.dp, 170.dp)
                 Total(context, data, summary, totalWidth, largestAmount = 36f, modifier = GlanceModifier.width(totalWidth))
                 Spacer(GlanceModifier.width(ColumnGap))
-                Upcoming(context, data, summary.upcoming, width = inner - totalWidth - ColumnGap, GlanceModifier.defaultWeight())
+                Upcoming(context, data, summary.upcoming, width = (inner - totalWidth - ColumnGap).coerceAtLeast(1.dp), GlanceModifier.defaultWeight())
             } else {
                 Total(context, data, summary, inner, largestAmount = 46f, modifier = GlanceModifier.fillMaxWidth())
             }
@@ -144,7 +144,7 @@ class PaymentsWidget : GlanceAppWidget() {
         val colors = LocalWidgetColors.current
         val price = textPicture(context, data.money.format(payment.amount), 13f, Cut.Emphasis)
         // The price is never cut short; a long name gives way to it.
-        val nameWidth = width - EmojiColumn - RowGap * 2 - price.width
+        val nameWidth = (width - EmojiColumn - RowGap * 2 - price.width).coerceAtLeast(1.dp)
         Row(
             modifier = GlanceModifier.fillMaxWidth().height(RowHeight).clickable(openSubscription(context, payment.subscriptionId)),
             verticalAlignment = Alignment.CenterVertically,

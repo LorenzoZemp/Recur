@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.update
 import java.io.IOException
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.Locale
 import java.util.UUID
 
@@ -63,7 +62,7 @@ class FakePreferences(initial: UserPreferences = UserPreferences()) : Preference
 }
 
 class FakeEnvironment(today: LocalDate, locale: Locale = Locale.forLanguageTag("en-AU")) : EnvironmentSource {
-    override val environment = MutableStateFlow(AppEnvironment(today, locale, DayOfWeek.MONDAY, ZoneOffset.UTC))
+    override val environment = MutableStateFlow(AppEnvironment(today, locale, DayOfWeek.MONDAY))
     var refreshCount = 0
     override fun refresh() { refreshCount++ }
     fun setToday(today: LocalDate) = environment.update { it.copy(today = today) }

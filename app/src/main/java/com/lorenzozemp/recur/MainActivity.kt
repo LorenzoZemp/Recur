@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleLaunch(intent)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
+            if (!state.isLoaded) return@setContent
             val darkTheme = when (state.preferences.appearance) {
                 AppAppearance.System -> isSystemInDarkTheme()
                 AppAppearance.Light -> false
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val id = intent?.getStringExtra(EXTRA_SUBSCRIPTION_ID) ?: return
+        intent.removeExtra(EXTRA_SUBSCRIPTION_ID)
         runCatching { UUID.fromString(id) }.getOrNull()?.let(viewModel::openFromReminder)
     }
 

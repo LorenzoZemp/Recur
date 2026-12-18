@@ -12,7 +12,11 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -51,13 +55,22 @@ fun RecurTheme(
         else -> RecurLightColors
     }
     // At medium or high system contrast, glass turns solid so text never depends on what's behind it.
-    val opaqueGlass = remember(context) {
-        (context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).contrast >= 0.5f
+    val uiModeManager = remember(context) { context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager }
+    var opaqueGlass by remember(uiModeManager) { mutableStateOf(uiModeManager.contrast >= 0.5f) }
+    DisposableEffect(uiModeManager) {
+        val listener = UiModeManager.ContrastChangeListener { contrast -> opaqueGlass = contrast >= 0.5f }
+        uiModeManager.addContrastChangeListener(context.mainExecutor, listener)
+        onDispose { uiModeManager.removeContrastChangeListener(listener) }
+    }
+    val extraColors = when {
+        useWallpaperColors -> RecurExtraColors(textFaint = colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+        darkTheme -> RecurDarkExtraColors
+        else -> RecurLightExtraColors
     }
     CompositionLocalProvider(
         LocalRecurDarkTheme provides darkTheme,
         LocalOpaqueGlass provides opaqueGlass,
-        LocalRecurExtraColors provides if (darkTheme) RecurDarkExtraColors else RecurLightExtraColors,
+        LocalRecurExtraColors provides extraColors,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,

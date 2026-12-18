@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +39,6 @@ import com.lorenzozemp.recur.ui.theme.RecurType
 import com.lorenzozemp.recur.ui.titleRes
 
 /** The read-only facts about one subscription, with Edit and Delete. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DetailSheetContent(
     subscription: Subscription,
@@ -67,8 +65,7 @@ fun DetailSheetContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Pulled left so the icon, not its 48dp touch area, lines up with the gutter.
-            IconButton(onClick = onClose, modifier = Modifier.padding(start = 0.dp)) {
+            IconButton(onClick = onClose) {
                 Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_close))
             }
             IconButton(onClick = onEdit) {

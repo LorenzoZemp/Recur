@@ -127,7 +127,7 @@ fun CalendarScreen(
             if (paymentDays.isEmpty()) {
                 item(key = "empty month") { Note(stringResource(R.string.calendar_no_payments_month)) }
             }
-            // One list item per day keeps "scroll to the next payment" a simple index.
+            // One list item per day.
             items(paymentDays.size, key = { paymentDays[it].date.toEpochDay() }) { index ->
                 val day = paymentDays[index]
                 // No fade out: changing month swaps every row, and a fade still running when
@@ -164,7 +164,6 @@ fun CalendarScreen(
         }
     }
 }
-
 
 private fun Modifier.gutter() = padding(horizontal = RecurDimens.space6)
 

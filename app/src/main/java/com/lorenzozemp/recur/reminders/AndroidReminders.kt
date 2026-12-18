@@ -18,6 +18,7 @@ import com.lorenzozemp.recur.data.PreferencesStore
 import com.lorenzozemp.recur.data.SubscriptionRepository
 import com.lorenzozemp.recur.domain.DueReminder
 import com.lorenzozemp.recur.domain.Subscription
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -27,6 +28,7 @@ import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 /**
@@ -136,13 +138,21 @@ class SystemReminderNotifier(private val context: Context) : ReminderNotifier {
     }
 }
 
-/** Remembers the engine's two timestamps in a small private file. */
+/** Remembers the engine's checkpoints in a small private file. */
 class PrefsReminderStateStore(context: Context) : ReminderStateStore {
     private val prefs = context.getSharedPreferences("reminder_state", Context.MODE_PRIVATE)
 
     override var lastCheckedAt: Instant?
         get() = prefs.instant(KEY_LAST_CHECKED)
         set(value) = prefs.edit { putInstant(KEY_LAST_CHECKED, value) }
+
+    override var lastCheckedLocal: LocalDateTime?
+        get() = prefs.getString(KEY_LAST_CHECKED_LOCAL, null)?.let {
+            runCatching { LocalDateTime.parse(it) }.getOrNull()
+        }
+        set(value) = prefs.edit {
+            if (value == null) remove(KEY_LAST_CHECKED_LOCAL) else putString(KEY_LAST_CHECKED_LOCAL, value.toString())
+        }
 
     override var scheduledFor: Instant?
         get() = prefs.instant(KEY_SCHEDULED_FOR)
@@ -157,6 +167,7 @@ class PrefsReminderStateStore(context: Context) : ReminderStateStore {
 
     private companion object {
         const val KEY_LAST_CHECKED = "lastCheckedAt"
+        const val KEY_LAST_CHECKED_LOCAL = "lastCheckedLocal"
         const val KEY_SCHEDULED_FOR = "scheduledFor"
     }
 }
@@ -196,8 +207,8 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 /** Runs after a restart, an app update, or a clock or time-zone change. */
 class ReminderRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        // This receiver has to be reachable by the system, so ignore anything
-        // that isn't one of the events it was registered for.
+        // Exported is false so only the system can deliver these protected broadcasts,
+        // and we keep the action allowlist as defense-in-depth.
         if (intent.action !in handledActions) return
         context.syncReminders(goAsync())
     }
@@ -215,9 +226,11 @@ private fun Context.syncReminders(pending: BroadcastReceiver.PendingResult) {
     // goAsync keeps the process alive for the few milliseconds the database read takes.
     CoroutineScope(Dispatchers.Default).launch {
         try {
-            scheduler.syncFromStorage()
+            runCatching { scheduler.syncFromStorage() }
+                .onFailure { if (it is CancellationException) throw it }
             // The same events (a restart, a new day, a clock change) leave the widgets out of date too.
-            RecurWidgets.updateAll(this@syncReminders)
+            runCatching { RecurWidgets.updateAll(this@syncReminders) }
+                .onFailure { if (it is CancellationException) throw it }
         } finally {
             pending.finish()
         }

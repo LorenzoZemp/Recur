@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
@@ -30,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -514,9 +512,9 @@ private fun TipSnackbar(snackbars: SnackbarHostState, viewModel: RecurViewModel)
  * glass: it can't blur the app from its own window, so its tint is solid, but it keeps glass's
  * lit top edge and sits over the dim without the blur.
  *
- * With [underNavigationBar] the content runs down behind the gesture bar
- * instead of stopping above it, so a scrolling list isn't cut off short of
- * the screen's edge. The content then adds that inset to its own padding.
+ * Content runs down behind the gesture bar instead of stopping above it, so a
+ * scrolling list isn't cut off short of the screen's edge. The content then
+ * adds that inset to its own padding.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -525,7 +523,6 @@ internal fun PaperSheet(
     sheetState: androidx.compose.material3.SheetState,
     fullHeight: Boolean,
     containerColor: Color = GlassDefaults.defaultTint(),
-    underNavigationBar: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val insets = BottomSheetDefaults.modalWindowInsets
@@ -542,9 +539,7 @@ internal fun PaperSheet(
         // handle" tooltip, so the bar is drawn as plain content instead. The
         // sheet still drags from anywhere and still offers "dismiss" to TalkBack.
         dragHandle = null,
-        contentWindowInsets = {
-            if (underNavigationBar) insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else insets
-        },
+        contentWindowInsets = { insets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) },
     ) {
         if (fullHeight) BlurBehindWindow()
         BottomSheetDefaults.DragHandle(
@@ -596,7 +591,6 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 sheetState = sheetState,
                 fullHeight = true,
                 containerColor = colors.surfaceContainerLow,
-                underNavigationBar = true,
             ) {
                 DetailSheetContent(
                     subscription = sheet.subscription,
@@ -652,8 +646,6 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                 fullHeight = true,
                 // The editor is a full screen of paper, so it uses the paper colour, not the card colour.
                 containerColor = colors.surface,
-                // The form scrolls on behind the gesture bar rather than being cut off above it.
-                underNavigationBar = true,
             ) {
                 EditorSheetContent(
                     editor = editor,
@@ -686,7 +678,6 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                     onDismissRequest = { isPickingEmoji = false },
                     sheetState = pickerState,
                     fullHeight = false,
-                    underNavigationBar = true,
                 ) {
                     EmojiPickerContent(
                         selection = editor.draft.emoji,

@@ -36,7 +36,7 @@
              time-zone change moves when "9:00" is, so each of these re-plans. -->
         <receiver
             android:name=".reminders.ReminderRestoreReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

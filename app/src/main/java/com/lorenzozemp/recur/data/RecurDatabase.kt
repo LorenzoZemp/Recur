@@ -39,9 +39,5 @@ abstract class RecurDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): RecurDatabase =
             Room.databaseBuilder(context, RecurDatabase::class.java, "recur.db").build()
-
-        /** An empty database that disappears with the process, for tests. */
-        fun inMemory(context: Context): RecurDatabase =
-            Room.inMemoryDatabaseBuilder(context, RecurDatabase::class.java).build()
     }
 }

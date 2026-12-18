@@ -71,7 +71,7 @@ class PillWidget : GlanceAppWidget() {
         }
         val summary = data.summary(upcomingLimit = 1)
         // What is left for text once the padding and the add button are taken out.
-        val textWidth = size.width - StartPadding - EndPadding - AddSize - Gap
+        val textWidth = (size.width - StartPadding - EndPadding - AddSize - Gap).coerceAtLeast(1.dp)
 
         Row(
             modifier = GlanceModifier.fillMaxSize()
@@ -94,12 +94,12 @@ class PillWidget : GlanceAppWidget() {
                     }
                 }
                 width == Width.Medium -> {
-                    Total(context, data, summary, textWidth - CompactNextWidth - Gap, GlanceModifier.defaultWeight())
+                    Total(context, data, summary, (textWidth - CompactNextWidth - Gap).coerceAtLeast(1.dp), GlanceModifier.defaultWeight())
                     if (next != null) CompactNext(context, data, next)
                 }
                 else -> {
                     Total(context, data, summary, LargeTotalWidth, GlanceModifier.defaultWeight())
-                    if (next != null) FullNext(context, data, next, maxWidth = textWidth - LargeTotalWidth - Gap)
+                    if (next != null) FullNext(context, data, next, maxWidth = (textWidth - LargeTotalWidth - Gap).coerceAtLeast(1.dp))
                 }
             }
             Spacer(GlanceModifier.width(Gap))

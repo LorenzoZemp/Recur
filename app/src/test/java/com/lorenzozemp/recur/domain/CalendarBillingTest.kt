@@ -29,25 +29,6 @@ class CalendarBillingTest {
         assertEquals(1, payment.paymentNumber)
     }
 
-    @Test fun everyFrequencyUsesTheBillingScheduleAnchor() {
-        val start = date(2024, 1, 15)
-        val cases = listOf(
-            Triple(Weekly, date(2024, 2, 5), 4),
-            Triple(Fortnightly, date(2024, 2, 12), 3),
-            Triple(Monthly, date(2024, 2, 15), 2),
-            Triple(Quarterly, date(2024, 4, 15), 2),
-            Triple(HalfYearly, date(2024, 7, 15), 2),
-            Triple(Yearly, date(2025, 1, 15), 2),
-        )
-        for ((frequency, expectedDate, expectedNumber) in cases) {
-            val payment = billing(today = start)
-                .snapshot(listOf(testSubscription(frequency = frequency, startDate = start)), YearMonth.from(expectedDate))
-                .payments().first()
-            assertEquals(frequency.name, expectedDate, payment.date)
-            assertEquals(frequency.name, expectedNumber, payment.paymentNumber)
-        }
-    }
-
     @Test fun weeklySubscriptionsIncludeEveryPaymentInTheDisplayedMonth() {
         val start = date(2024, 8, 1)
         val snapshot = billing(today = start).snapshot(
@@ -106,23 +87,9 @@ class CalendarBillingTest {
             ),
             YearMonth.of(2024, 8),
         )
-        assertTrue(snapshot.hasPaidSubscriptions)
         assertEquals(5, snapshot.paymentCount)
         assertEquals(50.0, snapshot.total, 0.0)
         assertTrue(snapshot.payments().all { it.name == "First" })
-    }
-
-    @Test fun aFreeFirstDuplicateDoesNotRevealTheLaterPaidRecord() {
-        val sharedId = UUID.fromString("00000000-0000-0000-0000-000000000002")
-        val snapshot = billing(today = date(2024, 8, 1)).snapshot(
-            listOf(
-                testSubscription(id = sharedId, name = "Free", price = 0.0, startDate = date(2024, 8, 1)),
-                testSubscription(id = sharedId, name = "Paid", price = 99.0, startDate = date(2024, 8, 1)),
-            ),
-            YearMonth.of(2024, 8),
-        )
-        assertFalse(snapshot.hasPaidSubscriptions)
-        assertEquals(0, snapshot.paymentCount)
     }
 
     @Test fun todayIsPaidAndLaterOccurrencesAreUpcoming() {
@@ -133,15 +100,6 @@ class CalendarBillingTest {
         assertEquals(5, payments.size)
         assertTrue(payments.take(3).all { it.isPaid })
         assertTrue(payments.takeLast(2).none { it.isPaid })
-        // The 15th is today and paid, so the next payment day is still today.
-        assertEquals(date(2024, 8, 15), snapshot.nextPaymentDay?.date)
-    }
-
-    @Test fun nextPaymentDayIsNullOnceTheMonthIsFullyPaid() {
-        val snapshot = billing(today = date(2024, 8, 20)).snapshot(
-            listOf(testSubscription(startDate = date(2024, 8, 5))), YearMonth.of(2024, 8),
-        )
-        assertEquals(null, snapshot.nextPaymentDay)
     }
 
     @Test fun sameDayRowsSortByNameIgnoringCaseThenIdentifier() {

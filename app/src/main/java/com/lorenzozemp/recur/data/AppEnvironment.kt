@@ -22,7 +22,6 @@ data class AppEnvironment(
     val today: LocalDate,
     val locale: Locale,
     val firstDayOfWeek: DayOfWeek,
-    val zone: ZoneId,
 )
 
 interface EnvironmentSource {
@@ -68,7 +67,6 @@ class SystemEnvironmentSource(context: Context) : EnvironmentSource {
             today = LocalDate.now(zone),
             locale = locale,
             firstDayOfWeek = firstDayOfWeek(locale),
-            zone = zone,
         )
     }
 

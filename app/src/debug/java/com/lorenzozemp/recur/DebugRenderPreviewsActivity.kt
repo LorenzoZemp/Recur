@@ -14,7 +14,6 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.activity.ComponentActivity
 import androidx.glance.ExperimentalGlanceApi
-import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.composeForPreview
 import androidx.lifecycle.lifecycleScope

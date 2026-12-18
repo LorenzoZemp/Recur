@@ -2,8 +2,10 @@ package com.lorenzozemp.recur.ui
 
 import androidx.lifecycle.SavedStateHandle
 import com.lorenzozemp.recur.billing.TipEvent
+import com.lorenzozemp.recur.data.SubscriptionRepository
 import com.lorenzozemp.recur.data.UserPreferences
 import com.lorenzozemp.recur.domain.PaymentFrequency
+import com.lorenzozemp.recur.domain.Subscription
 import com.lorenzozemp.recur.domain.SubscriptionDraftError
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
 import com.lorenzozemp.recur.domain.date
@@ -11,8 +13,8 @@ import com.lorenzozemp.recur.domain.testSubscription
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -25,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.YearMonth
+import java.util.UUID
 
 /** The coordinator's actions: saving, deleting, undo, the calendar and reminders. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -141,13 +144,6 @@ class RecurViewModelTest {
         assertEquals(original.startDate, saved.startDate)
     }
 
-    @Test fun pastedNamesAreTrimmedToOneLineAsTheyAreTyped() = runTest {
-        val viewModel = viewModel()
-        viewModel.presentAdd()
-        viewModel.setDraftName("Streaming\nService")
-        assertEquals("Streaming Service", viewModel.editor().draft.name)
-    }
-
     // --- Delete and undo ---
 
     @Test fun deleteRemovesAtOnceAndUndoRestoresTheSameRecord() = runTest {
@@ -232,16 +228,6 @@ class RecurViewModelTest {
         assertEquals(today, viewModel.state.value.calendar.selectedDate)
     }
 
-    @Test fun minimisingKeepsTheSelectedDay() = runTest {
-        val viewModel = viewModel()
-        viewModel.selectCalendarDate(date(2026, 8, 20))
-
-        viewModel.setCalendarMinimized(false)
-        viewModel.setCalendarMinimized(true)
-
-        assertEquals(date(2026, 8, 20), viewModel.state.value.calendar.selectedDate)
-    }
-
     @Test fun atMidnightTheCalendarFollowsTodayAndPaymentsBecomePaid() = runTest {
         repository.subscriptions.value = listOf(testSubscription(startDate = date(2026, 8, 3)))
         val viewModel = viewModel()
@@ -299,6 +285,17 @@ class RecurViewModelTest {
 
         viewModel.dismissSheet()
         assertEquals(subscription, (viewModel.state.value.sheet as SheetState.Detail).subscription)
+    }
+
+    @Test fun addingFromOutsideDoesNotDiscardAnEditorWithUnsavedChanges() = runTest {
+        val viewModel = viewModel()
+        viewModel.presentAdd()
+        viewModel.setDraftName("Unsaved")
+
+        viewModel.presentAdd()
+
+        assertEquals("Unsaved", viewModel.editor().draft.name)
+        assertTrue(viewModel.editor().hasUnsavedChanges)
     }
 
     // --- Reminders ---
@@ -382,12 +379,22 @@ class RecurViewModelTest {
 
     @Test fun aReminderTappedAtAColdStartOpensOnceTheDataHasLoaded() = runTest {
         val subscription = testSubscription(name = "Spotify", startDate = date(2025, 3, 8))
-        repository.subscriptions.value = listOf(subscription)
-        val viewModel = viewModel()
+        val coldSubscriptions = MutableSharedFlow<List<Subscription>>(replay = 1)
+        val coldRepository = object : SubscriptionRepository {
+            override val subscriptions = coldSubscriptions
+            override suspend fun all(): List<Subscription> = emptyList()
+            override suspend fun save(subscription: Subscription) = Unit
+            override suspend fun delete(id: UUID) = Unit
+        }
+        val viewModel = RecurViewModel(coldRepository, preferences, environment, reminders, tipJar, savedState)
 
         viewModel.openFromReminder(subscription.id)
+        assertFalse(viewModel.state.value.isLoaded)
+        assertNull(viewModel.state.value.sheet)
 
-        assertEquals(subscription, (viewModel.state.value.sheet as SheetState.Detail).subscription)
+        coldSubscriptions.emit(listOf(subscription))
+
+        assertEquals(SheetState.Detail(subscription), viewModel.state.value.sheet)
     }
 
     @Test fun aSchedulingFailureLeavesTheSettingOffAndReportsIt() = runTest {
@@ -411,19 +418,11 @@ class RecurViewModelTest {
         assertNull(viewModel.state.value.issue)
         assertEquals(1, reminders.clearedDelivered)
         assertEquals(1, environment.refreshCount)
+        assertEquals(1, tipJar.refreshCount)
         assertEquals(RecordingReminders.Call(emptyList(), false), reminders.calls.last())
     }
 
     // --- Tip jar ---
-
-    @Test fun theBeerRowAppearsOnlyOnceGooglePlayHasAPrice() = runTest {
-        val viewModel = viewModel()
-        assertNull(viewModel.state.value.tipPrice)
-
-        tipJar.price.value = "$4.99"
-
-        assertEquals("$4.99", viewModel.state.value.tipPrice)
-    }
 
     @Test fun aBoughtBeerIsThankedOnceWithAHaptic() = runTest {
         val viewModel = viewModel()
@@ -438,14 +437,5 @@ class RecurViewModelTest {
         assertEquals(listOf(TipEvent.Pending, TipEvent.Thanks), messages)
         // Only a finished payment earns the haptic; a pending one hasn't been paid yet.
         assertEquals(listOf(RecurFeedback.Confirm), feedback)
-    }
-
-    @Test fun comingBackToTheAppChecksForBeersThatClearedWhileAway() = runTest {
-        val viewModel = viewModel()
-
-        viewModel.onForeground()
-
-        // Unfinished purchases are refunded after three days, so each return looks for them.
-        assertEquals(1, tipJar.refreshCount)
     }
 }

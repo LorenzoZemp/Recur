@@ -77,7 +77,6 @@ class CalendarBilling(
             days = days,
             paymentCount = days.sumOf { it.paymentCount },
             total = days.sumOf { it.total },
-            hasPaidSubscriptions = payable.isNotEmpty(),
         )
     }
 }
@@ -91,16 +90,10 @@ data class CalendarMonthSnapshot(
     val days: List<CalendarDay>,
     val paymentCount: Int,
     val total: Double,
-    /** True when anything has a price, including subscriptions that start in the future. */
-    val hasPaidSubscriptions: Boolean,
 ) {
     /** Days of this month with at least one payment, in date order. */
     val paymentDays: List<CalendarDay>
         get() = days.filter { it.isInDisplayedMonth && it.paymentCount > 0 }
-
-    /** Today, or the first later day with a payment. Null once this month is fully paid. */
-    val nextPaymentDay: CalendarDay?
-        get() = paymentDays.firstOrNull { day -> day.isToday || !day.payments.all { it.isPaid } }
 }
 
 /** One cell in the month grid. */

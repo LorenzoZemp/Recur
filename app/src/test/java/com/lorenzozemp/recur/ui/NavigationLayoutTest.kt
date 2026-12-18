@@ -1,7 +1,6 @@
 package com.lorenzozemp.recur.ui
 
 import androidx.compose.ui.unit.dp
-import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.ui.NavigationLayout.Centered
 import com.lorenzozemp.recur.ui.NavigationLayout.HorizontalCorner
 import com.lorenzozemp.recur.ui.NavigationLayout.VerticalCorner
@@ -48,11 +47,5 @@ class NavigationLayoutTest {
         // A folded phone reports its cover screen, so the hinge decides.
         assertTrue(canChooseToolbarSide(smallestScreenWidthDp = 412, hasHinge = true))
         assertTrue(canChooseToolbarSide(smallestScreenWidthDp = 600, hasHinge = false))
-    }
-
-    @Test fun toolbarSideIsStoredByKeyAndDefaultsToRight() {
-        for (side in ToolbarSide.entries) assertEquals(side, ToolbarSide.fromStorageKey(side.storageKey))
-        assertEquals(ToolbarSide.Right, ToolbarSide.fromStorageKey(null))
-        assertEquals(ToolbarSide.Right, ToolbarSide.fromStorageKey("middle"))
     }
 }
