@@ -2,6 +2,8 @@ package com.lorenzozemp.recur.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -46,9 +48,12 @@ class PillWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val source = loadWidgetSource(context)
+        val pictureCache = TextPictureCache(context)
         provideContent {
             val data = source()
-            RecurWidgetTheme(context, data.preferences) { Content(context, data) }
+            CompositionLocalProvider(LocalTextPictureCache provides pictureCache) {
+                RecurWidgetTheme(context, data.preferences) { Content(context, data) }
+            }
         }
     }
 
@@ -57,7 +62,21 @@ class PillWidget : GlanceAppWidget() {
     /** The picture shown in the widget picker, drawn from sample data. */
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         val data = previewWidgetSource(context)
-        provideContent { RecurWidgetTheme(context, data.preferences) { Content(context, data) } }
+        val pictureCache = TextPictureCache(context)
+        provideContent {
+            CompositionLocalProvider(LocalTextPictureCache provides pictureCache) {
+                RecurWidgetTheme(context, data.preferences) { Content(context, data) }
+            }
+        }
+    }
+
+    override fun onCompositionError(
+        context: Context,
+        glanceId: GlanceId,
+        appWidgetId: Int,
+        throwable: Throwable,
+    ) {
+        showWidgetErrorFallback(context, appWidgetId)
     }
 
     @Composable
@@ -69,7 +88,7 @@ class PillWidget : GlanceAppWidget() {
             size.width < 330.dp -> Width.Medium
             else -> Width.Large
         }
-        val summary = data.summary(upcomingLimit = 1)
+        val summary = remember(data) { data.summary(upcomingLimit = 1) }
         // What is left for text once the padding and the add button are taken out.
         val textWidth = (size.width - StartPadding - EndPadding - AddSize - Gap).coerceAtLeast(1.dp)
 
@@ -88,7 +107,18 @@ class PillWidget : GlanceAppWidget() {
                 !summary.hasSubscriptions -> AddPrompt(context, width, textWidth, GlanceModifier.defaultWeight())
                 width == Width.Small -> {
                     Column(modifier = GlanceModifier.defaultWeight()) {
-                        Picture(amountPicture(context, data.money, summary.total, textWidth, largest = 22f, smallestWithCents = 17f), colors.ink)
+                        Picture(
+                            amountPicture(
+                                context,
+                                data.money,
+                                summary.total,
+                                textWidth,
+                                largest = 22f,
+                                smallestWithCents = 17f,
+                                cache = LocalTextPictureCache.current,
+                            ),
+                            colors.ink,
+                        )
                         // "Nothing else due" is too long for two cells.
                         WidgetText(data.paymentCountLabel(context, summary, whenNone = R.string.widget_nothing_due), 12f, colors.dim, maxWidth = textWidth, shrinkToFit = true)
                     }
@@ -112,7 +142,18 @@ class PillWidget : GlanceAppWidget() {
         val colors = LocalWidgetColors.current
         Column(modifier = modifier) {
             WidgetText(context.getString(R.string.widget_left_this_month), 12f, colors.dim, cut = Cut.Emphasis, maxWidth = width, shrinkToFit = true)
-            Picture(amountPicture(context, data.money, summary.total, width, largest = 24f, smallestWithCents = 18f), colors.ink)
+            Picture(
+                amountPicture(
+                    context,
+                    data.money,
+                    summary.total,
+                    width,
+                    largest = 24f,
+                    smallestWithCents = 18f,
+                    cache = LocalTextPictureCache.current,
+                ),
+                colors.ink,
+            )
         }
     }
 

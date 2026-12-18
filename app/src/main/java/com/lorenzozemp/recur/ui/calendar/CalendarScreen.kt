@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.CalendarPayment
+import com.lorenzozemp.recur.domain.MoneyFormatter
 import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.RecurUiState
 import com.lorenzozemp.recur.ui.paper.GlassButton
@@ -75,11 +76,13 @@ fun CalendarScreen(
 ) {
     val calendar = state.calendar
     val snapshot = calendar.snapshot
-    val dates = remember(state.environment.locale) { DateFormats(state.environment.locale) }
-    val paymentDays = snapshot.paymentDays
+    val dates = remember(state.environment.locale) { DateFormats.forLocale(state.environment.locale) }
+    val paymentDays = remember(snapshot) { snapshot.paymentDays }
+    val money = state.money
+    val stackAmount = LocalDensity.current.fontScale >= 1.5f
 
     LazyColumn(modifier = modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
-        item(key = "title") {
+        item(key = "title", contentType = "title") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -110,10 +113,10 @@ fun CalendarScreen(
                 }
             }
         }
-        item(key = "card") {
+        item(key = "card", contentType = "card") {
             CalendarCard(
                 calendar = calendar,
-                monthTotal = state.money.format(snapshot.total),
+                monthTotal = money.format(snapshot.total),
                 dates = dates,
                 onPreviousMonth = { actions.onMoveMonth(-1) },
                 onNextMonth = { actions.onMoveMonth(1) },
@@ -125,10 +128,14 @@ fun CalendarScreen(
 
         if (calendar.isMinimized) {
             if (paymentDays.isEmpty()) {
-                item(key = "empty month") { Note(stringResource(R.string.calendar_no_payments_month)) }
+                item(key = "empty month", contentType = "empty_month") { Note(stringResource(R.string.calendar_no_payments_month)) }
             }
             // One list item per day.
-            items(paymentDays.size, key = { paymentDays[it].date.toEpochDay() }) { index ->
+            items(
+                paymentDays.size,
+                key = { paymentDays[it].date.toEpochDay() },
+                contentType = { "payment_day" },
+            ) { index ->
                 val day = paymentDays[index]
                 // No fade out: changing month swaps every row, and a fade still running when
                 // Today scrolls the list leaves the old month's rows stuck half-drawn.
@@ -142,12 +149,14 @@ fun CalendarScreen(
                             .padding(top = RecurDimens.space5)
                             .semantics { heading() },
                     )
-                    for (payment in day.payments) PaymentRow(payment, state, actions.onOpen)
+                    for (payment in day.payments) {
+                        PaymentRow(payment, money, stackAmount, onClick = { actions.onOpen(payment.subscriptionId) })
+                    }
                 }
             }
         } else {
             val selected = calendar.selectedDay
-            item(key = "selected day") {
+            item(key = "selected day", contentType = "selected_day") {
                 Column(Modifier.padding(top = RecurDimens.space7)) {
                     if (selected == null) {
                         SectionHeader(stringResource(R.string.calendar_select_day_title), Modifier.gutter())
@@ -157,7 +166,9 @@ fun CalendarScreen(
                         if (selected.payments.isEmpty()) {
                             Note(stringResource(R.string.calendar_no_payments_day), topPadding = false)
                         }
-                        for (payment in selected.payments) PaymentRow(payment, state, actions.onOpen)
+                        for (payment in selected.payments) {
+                            PaymentRow(payment, money, stackAmount, onClick = { actions.onOpen(payment.subscriptionId) })
+                        }
                     }
                 }
             }
@@ -179,25 +190,29 @@ private fun Note(text: String, topPadding: Boolean = true) {
 
 /** One payment: emoji, name, "Payment 12 · Upcoming", and the amount. */
 @Composable
-private fun PaymentRow(payment: CalendarPayment, state: RecurUiState, onOpen: (UUID) -> Unit) {
+private fun PaymentRow(
+    payment: CalendarPayment,
+    money: MoneyFormatter,
+    stackAmount: Boolean,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
-    val amount = state.money.format(payment.amount)
+    val amount = money.format(payment.amount)
     val status = stringResource(if (payment.isPaid) R.string.calendar_paid else R.string.calendar_upcoming)
     val spoken = stringResource(R.string.calendar_payment_spoken, payment.paymentNumber, amount, status)
-    val stackAmount = LocalDensity.current.fontScale >= 1.5f
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = RecurDimens.space3)
             .clip(RoundedCornerShape(RecurDimens.radiusCell))
-            .clickable { onOpen(payment.subscriptionId) }
+            .clickable(onClick = onClick)
             .heightIn(min = RecurDimens.rowSubscription)
             .padding(horizontal = RecurDimens.space4, vertical = RecurDimens.space3)
             .clearAndSetSemantics {
                 role = Role.Button
                 contentDescription = payment.name
                 stateDescription = spoken
-                onClick { onOpen(payment.subscriptionId); true }
+                onClick { onClick(); true }
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RecurDimens.space5),

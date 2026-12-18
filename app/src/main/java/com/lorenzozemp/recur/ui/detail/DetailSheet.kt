@@ -49,7 +49,7 @@ fun DetailSheetContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val dates = remember(state.environment.locale) { DateFormats(state.environment.locale) }
+    val dates = remember(state.environment.locale) { DateFormats.forLocale(state.environment.locale) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -91,11 +91,19 @@ fun DetailSheetContent(
             modifier = Modifier.padding(bottom = RecurDimens.space5),
         )
 
-        Fact(stringResource(R.string.detail_started), dates.full(subscription.startDate))
+        val stack = LocalDensity.current.fontScale >= 1.5f
+        val nextPaymentDate = remember(subscription, state.today) {
+            subscription.nextPaymentDate(state.today)
+        }
+        val finalPaymentDate = remember(subscription) {
+            if (subscription.endDate != null) subscription.finalPaymentDate else null
+        }
+
+        Fact(stringResource(R.string.detail_started), dates.full(subscription.startDate), stack)
         // Once the end date has passed there is no next payment to show.
-        subscription.nextPaymentDate(state.today)?.let { Fact(stringResource(R.string.detail_next_payment), dates.full(it)) }
-        subscription.finalPaymentDate?.let { Fact(stringResource(R.string.detail_final_payment), dates.full(it)) }
-        Fact(stringResource(R.string.detail_paid_so_far), state.money.format(state.billing.paidSoFar(subscription.id)))
+        nextPaymentDate?.let { Fact(stringResource(R.string.detail_next_payment), dates.full(it), stack) }
+        finalPaymentDate?.let { Fact(stringResource(R.string.detail_final_payment), dates.full(it), stack) }
+        Fact(stringResource(R.string.detail_paid_so_far), state.money.format(state.billing.paidSoFar(subscription.id)), stack)
 
         TextButton(
             onClick = onDelete,
@@ -110,8 +118,7 @@ fun DetailSheetContent(
 
 /** A label and its value; stacks at large text sizes so long dates don't crowd the label. */
 @Composable
-private fun Fact(label: String, value: String) {
-    val stack = LocalDensity.current.fontScale >= 1.5f
+private fun Fact(label: String, value: String, stack: Boolean) {
     if (stack) {
         Column(
             modifier = Modifier

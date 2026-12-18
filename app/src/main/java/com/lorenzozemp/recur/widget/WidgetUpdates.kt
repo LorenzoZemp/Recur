@@ -9,20 +9,23 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.updateAll
 import com.lorenzozemp.recur.AppContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Keeps the home-screen widgets showing the right thing.
@@ -35,6 +38,7 @@ import java.time.ZoneId
 object RecurWidgets {
     private val widgets = listOf(PaymentsWidget(), PillWidget(), ArchWidget(), CloverWidget(), CalendarWidget())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val previewsPublished = AtomicBoolean(false)
 
     /**
      * Redraws every placed widget, books tomorrow's redraw if there are any,
@@ -43,9 +47,16 @@ object RecurWidgets {
     suspend fun updateAll(context: Context) {
         val app = context.applicationContext
         val manager = GlanceAppWidgetManager(app)
-        val hasWidgets = widgets.any { manager.getGlanceIds(it.javaClass).isNotEmpty() }
-        if (hasWidgets) widgets.forEach { it.updateAll(app) }
-        scheduleMidnightUpdate(app, enabled = hasWidgets)
+        val placed = widgets.map { it to manager.getGlanceIds(it.javaClass) }
+            .filter { it.second.isNotEmpty() }
+        if (placed.isNotEmpty()) {
+            coroutineScope {
+                placed.forEach { (widget, ids) ->
+                    ids.forEach { id -> launch { widget.update(app, id) } }
+                }
+            }
+        }
+        scheduleMidnightUpdate(app, enabled = placed.isNotEmpty())
         publishPreviews(app)
     }
 
@@ -62,10 +73,12 @@ object RecurWidgets {
     private suspend fun publishPreviews(context: Context) {
         // Pushed previews need Android 15 (API 35); older versions only have the fallbacks.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        if (!previewsPublished.compareAndSet(false, true)) return
         val missing = AppWidgetManager.getInstance(context)
             .getInstalledProvidersForPackage(context.packageName, null)
             .filter { it.generatedPreviewCategories and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN == 0 }
             .map { it.provider.className }
+        if (missing.isEmpty()) return
         val manager = GlanceAppWidgetManager(context)
         receivers.filter { it.java.name in missing }.forEach {
             // Android may refuse when asked too often; the next launch tries again.
@@ -94,12 +107,14 @@ object RecurWidgets {
                 container.environment.environment
                     .map { Triple(it.today, it.locale, it.firstDayOfWeek) }
                     .distinctUntilChanged(),
-            ) { _, _, _ -> }.collectLatest {
-                // Saving a subscription can write more than once; redraw after it settles.
-                delay(300)
-                runCatching { updateAll(context) }
-                    .onFailure { if (it is CancellationException) throw it }
-            }
+            ) { _, _, _ -> }
+                .drop(1)
+                .collectLatest {
+                    // Saving a subscription can write more than once; redraw after it settles.
+                    delay(300)
+                    runCatching { updateAll(context) }
+                        .onFailure { if (it is CancellationException) throw it }
+                }
         }
     }
 
@@ -125,10 +140,12 @@ object RecurWidgets {
 class WidgetRefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
-                runCatching { RecurWidgets.updateAll(context) }
-                    .onFailure { if (it is CancellationException) throw it }
+                withTimeoutOrNull(8_000L) {
+                    runCatching { RecurWidgets.updateAll(context) }
+                        .onFailure { if (it is CancellationException) throw it }
+                }
             } finally {
                 pending.finish()
             }

@@ -5,6 +5,7 @@ import java.text.DecimalFormat
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The currencies Settings offers besides "Auto", each with the short symbol
@@ -22,6 +23,8 @@ object CurrencyChoices {
         "BRL" to "R$", "DKK" to "kr", "PLN" to "zł", "THB" to "฿", "IDR" to "Rp", "MYR" to "RM",
     )
 
+    private const val MAX_PRICE_LIMIT = 99_999_999.0
+
     // The most a single payment can be. One limit can't suit every currency:
     // 9,999 is plenty in dollars, but an ordinary streaming plan is 17,000 won
     // or 54,000 rupiah. Each step is ten times the last, picked so the limit is
@@ -30,7 +33,7 @@ object CurrencyChoices {
         for (code in listOf("CNY", "HKD", "SEK", "NOK", "DKK", "MXN", "ZAR", "BRL", "PLN", "MYR")) put(code, 99_999.0)
         for (code in listOf("JPY", "INR", "TWD", "THB")) put(code, 999_999.0)
         put("KRW", 9_999_999.0)
-        put("IDR", 99_999_999.0)
+        put("IDR", MAX_PRICE_LIMIT)
     }
 
     const val STANDARD_MAX_PRICE = 9_999.0
@@ -43,7 +46,7 @@ object CurrencyChoices {
      * the highest limit instead of one that might block ordinary prices.
      */
     fun maxPrice(currency: Currency): Double = when (val code = currency.currencyCode) {
-        !in shortSymbols -> higherLimits.values.max()
+        !in shortSymbols -> MAX_PRICE_LIMIT
         else -> higherLimits[code] ?: STANDARD_MAX_PRICE
     }
 
@@ -68,9 +71,14 @@ object CurrencyChoices {
 
     /** Every choice, ordered by its name in the person's language. */
     fun sortedByName(locale: Locale): List<Currency> {
-        val names = NameOrdering(locale)
-        return shortSymbols.keys.map(Currency::getInstance)
-            .sortedWith { a, b -> names.compareInsensitive(a.getDisplayName(locale), b.getDisplayName(locale)) }
+        val names = NameOrdering.forLocale(locale)
+        return shortSymbols.keys
+            .map { code ->
+                val currency = Currency.getInstance(code)
+                currency to currency.getDisplayName(locale)
+            }
+            .sortedWith { a, b -> names.compareInsensitive(a.second, b.second) }
+            .map { it.first }
     }
 }
 
@@ -87,22 +95,27 @@ class MoneyFormatter(private val locale: Locale, chosenCode: String? = null) {
 
     val currency: Currency = chosen ?: currencyFor(locale)
 
-    private val format: NumberFormat = currencyFormat(currency.defaultFractionDigits)
+    private val formatProto: NumberFormat = currencyFormat(currency.defaultFractionDigits)
+    private val formatLocal = ThreadLocal.withInitial { formatProto.clone() as NumberFormat }
 
-    fun format(amount: Double): String = format.format(amount)
+    fun format(amount: Double): String = formatLocal.get()!!.format(amount)
 
     // Rounded to the nearest whole unit, for places too narrow for cents.
-    private val wholeFormat: NumberFormat = currencyFormat(0).also { it.roundingMode = RoundingMode.HALF_UP }
+    private val wholeFormatProto: NumberFormat by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        currencyFormat(0).also { it.roundingMode = RoundingMode.HALF_UP }
+    }
+    private val wholeFormatLocal = ThreadLocal.withInitial { wholeFormatProto.clone() as NumberFormat }
 
     /** "$87" for 87.41, "$88" for 87.5. */
-    fun formatWhole(amount: Double): String = wholeFormat.format(amount)
+    fun formatWhole(amount: Double): String = wholeFormatLocal.get()!!.format(amount)
 
     /** The highest price the editor accepts in this currency. */
     val maxPrice: Double get() = CurrencyChoices.maxPrice(currency)
 
     /** A zero price as this region types it, used as the price field's hint. */
-    val pricePlaceholder: String
-        get() = SubscriptionDraft.pricePlaceholder(locale, currency.defaultFractionDigits)
+    val pricePlaceholder: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        SubscriptionDraft.pricePlaceholder(locale, currency.defaultFractionDigits)
+    }
 
     /** False for currencies without cents, such as yen and won. */
     val hasDecimals: Boolean get() = currency.defaultFractionDigits > 0
@@ -125,7 +138,25 @@ class MoneyFormatter(private val locale: Locale, chosenCode: String? = null) {
         return format
     }
 
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is MoneyFormatter && locale == other.locale && chosen?.currencyCode == other.chosen?.currencyCode)
+
+    override fun hashCode(): Int {
+        var result = locale.hashCode()
+        result = 31 * result + (chosen?.currencyCode?.hashCode() ?: 0)
+        return result
+    }
+
     companion object {
+        private data class CacheKey(val locale: Locale, val chosenCode: String?)
+
+        private val cache = ConcurrentHashMap<CacheKey, MoneyFormatter>()
+
+        fun forLocaleAndCode(locale: Locale, chosenCode: String?): MoneyFormatter {
+            val normalizedCode = CurrencyChoices.find(chosenCode)?.currencyCode
+            return cache.computeIfAbsent(CacheKey(locale, normalizedCode)) { MoneyFormatter(it.locale, it.chosenCode) }
+        }
+
         /** Falls back to Australian dollars when the locale has no region, such as plain "en". */
         fun currencyFor(locale: Locale): Currency =
             runCatching { Currency.getInstance(locale) }.getOrNull() ?: Currency.getInstance("AUD")

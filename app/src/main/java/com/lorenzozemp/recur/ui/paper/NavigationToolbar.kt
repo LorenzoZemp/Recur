@@ -1,5 +1,6 @@
 package com.lorenzozemp.recur.ui.paper
 
+import android.graphics.BlurMaskFilter
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -21,7 +22,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,26 +51,41 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.graphics.shapes.CornerRounding
@@ -81,6 +96,8 @@ import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.ui.NavigationLayout
 import com.lorenzozemp.recur.ui.theme.RecurDimens
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -121,17 +138,26 @@ fun NavigationToolbar(
     hasSubscriptions: Boolean = true,
     layout: NavigationLayout = NavigationLayout.Centered,
     side: ToolbarSide = ToolbarSide.Right,
+    showLabel: Boolean = LocalWindowInfo.current.containerDpSize.width >= LabelMinWidth,
 ) {
     val haptics = LocalHapticFeedback.current
-    val select: (RecurTab) -> Unit = { tab ->
-        if (tab != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        onSelect(tab)
+    val select = remember(selected, onSelect, haptics) {
+        { tab: RecurTab ->
+            if (tab != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onSelect(tab)
+        }
     }
     when (layout) {
-        NavigationLayout.Centered -> BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-            // Narrow phones cannot fit a label beside four icons and the add button.
-            HorizontalToolbar(selected, select, onAdd, hasSubscriptions, showLabel = maxWidth >= LabelMinWidth, addFirst = false)
-        }
+        // Narrow phones cannot fit a label beside four icons and the add button.
+        NavigationLayout.Centered -> HorizontalToolbar(
+            selected = selected,
+            onSelect = select,
+            onAdd = onAdd,
+            hasSubscriptions = hasSubscriptions,
+            showLabel = showLabel,
+            addFirst = false,
+            modifier = modifier,
+        )
         NavigationLayout.HorizontalCorner -> {
             // The add button takes the corner. Left is a side of the screen, so in a
             // right-to-left language the corner on the left is the end of the row.
@@ -144,7 +170,7 @@ fun NavigationToolbar(
 }
 
 // Below this width the selected destination stays icon-only.
-private val LabelMinWidth = 400.dp
+internal val LabelMinWidth = 400.dp
 
 /** The pill lying down, with the add button at one end. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -264,12 +290,12 @@ private fun ToolbarDestination(
     val motion = MaterialTheme.motionScheme
     val label = stringResource(tab.labelRes)
     val interactions = remember { MutableInteractionSource() }
-    val pill by animateColorAsState(
+    val pillState = animateColorAsState(
         targetValue = if (isSelected) colors.secondaryContainer else Color.Transparent,
         animationSpec = motion.fastEffectsSpec(),
         label = "destination pill",
     )
-    val tint by animateColorAsState(
+    val tintState = animateColorAsState(
         targetValue = when {
             isSelected -> colors.onSecondaryContainer
             enabled -> colors.onSurfaceVariant
@@ -279,11 +305,13 @@ private fun ToolbarDestination(
         animationSpec = motion.fastEffectsSpec(),
         label = "destination tint",
     )
-    val uprightHeight by animateDpAsState(
-        targetValue = if (isSelected) UprightSelectedHeight else RecurDimens.toolbarItem,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "destination height",
-    )
+    val uprightHeightState = if (upright) {
+        animateDpAsState(
+            targetValue = if (isSelected) UprightSelectedHeight else RecurDimens.toolbarItem,
+            animationSpec = motion.fastSpatialSpec(),
+            label = "destination height",
+        )
+    } else null
     // A long press shows the name, for the destinations whose label is hidden.
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(tooltipPosition),
@@ -295,8 +323,20 @@ private fun ToolbarDestination(
         Box(
             modifier = Modifier
                 .then(
-                    if (upright) Modifier.size(RecurDimens.tapMin, max(RecurDimens.tapMin, uprightHeight))
-                    else Modifier.height(RecurDimens.tapMin)
+                    if (uprightHeightState != null) {
+                        Modifier.layout { measurable, constraints ->
+                            val fixedWidth = constraints.constrainWidth(RecurDimens.tapMin.roundToPx())
+                            val fixedHeight = constraints.constrainHeight(
+                                max(RecurDimens.tapMin, uprightHeightState.value).roundToPx(),
+                            )
+                            val placeable = measurable.measure(Constraints.fixed(fixedWidth, fixedHeight))
+                            layout(placeable.width, placeable.height) {
+                                placeable.placeRelative(0, 0)
+                            }
+                        }
+                    } else {
+                        Modifier.height(RecurDimens.tapMin)
+                    }
                 )
                 .selectable(
                     selected = isSelected,
@@ -312,20 +352,30 @@ private fun ToolbarDestination(
             Row(
                 modifier = Modifier
                     .then(
-                        if (upright) Modifier.size(RecurDimens.toolbarItem, uprightHeight)
-                        else Modifier.height(RecurDimens.toolbarItem).widthIn(min = RecurDimens.tapMin)
+                        if (uprightHeightState != null) {
+                            Modifier.layout { measurable, constraints ->
+                                val fixedWidth = constraints.constrainWidth(RecurDimens.toolbarItem.roundToPx())
+                                val fixedHeight = constraints.constrainHeight(uprightHeightState.value.roundToPx())
+                                val placeable = measurable.measure(Constraints.fixed(fixedWidth, fixedHeight))
+                                layout(placeable.width, placeable.height) {
+                                    placeable.placeRelative(0, 0)
+                                }
+                            }
+                        } else {
+                            Modifier.height(RecurDimens.toolbarItem).widthIn(min = RecurDimens.tapMin)
+                        }
                     )
                     .clip(CircleShape)
-                    .background(pill)
+                    .drawBehind { drawRect(pillState.value) }
                     .indication(interactions, ripple())
                     .then(if (upright) Modifier else Modifier.padding(horizontal = RecurDimens.space4)),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    painterResource(if (isSelected) tab.selectedIcon else tab.icon),
+                    painter = painterResource(if (isSelected) tab.selectedIcon else tab.icon),
+                    tint = { tintState.value },
                     contentDescription = null,
-                    tint = tint,
                     modifier = Modifier.size(24.dp),
                 )
                 AnimatedVisibility(
@@ -358,29 +408,70 @@ private val UprightSelectedHeight = 56.dp
 @Composable
 fun AddFab(onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
-    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val currentSpec by rememberUpdatedState(MaterialTheme.motionScheme.fastSpatialSpec<Float>())
     val interactions = remember { MutableInteractionSource() }
     val morph = remember { Animatable(0f) }
     LaunchedEffect(interactions) {
         var pressIn: Job? = null
         interactions.interactions.collect { interaction ->
             when (interaction) {
-                is PressInteraction.Press -> pressIn = launch { morph.animateTo(1f, spec) }
+                is PressInteraction.Press -> pressIn = launch { morph.animateTo(1f, currentSpec) }
                 // Waits for the cookie to finish forming, so a quick tap still shows it.
                 is PressInteraction.Release, is PressInteraction.Cancel -> launch {
                     pressIn?.join()
-                    morph.animateTo(0f, spec)
+                    morph.animateTo(0f, currentSpec)
                 }
             }
         }
     }
     val colors = MaterialTheme.colorScheme
-    val shape = CookieMorphShape(morph.value)
+    val style = GlassDefaults.style(tint = colors.primaryContainer)
+    val glassState = LocalGlassState.current
+    val cookieShape = remember(morph) { CookieMorphShape { morph.value } }
     Box(
         modifier = modifier
             .defaultMinSize(RecurDimens.toolbar, RecurDimens.toolbar)
+            .drawWithCache {
+                val path = Path()
+                val matrix = Matrix()
+                val shadowOffset = Offset(1.dp.toPx(), 3.dp.toPx())
+                val shadowPaint = Paint().apply {
+                    color = Color.Black.copy(alpha = 0.07f)
+                    nativePaint.maskFilter = BlurMaskFilter(12.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
+                }
+                onDrawBehind {
+                    fillCookiePath(morph.value, size, path, matrix)
+                    drawIntoCanvas { canvas ->
+                        canvas.save()
+                        canvas.translate(shadowOffset.x, shadowOffset.y)
+                        canvas.drawPath(path, shadowPaint)
+                        canvas.restore()
+                    }
+                }
+            }
             // Glass tinted with the primary container. Its blur, clip and hairline follow the cookie as it forms.
-            .glass(LocalGlassState.current, GlassDefaults.style(tint = colors.primaryContainer), shape)
+            .graphicsLayer {
+                shape = cookieShape
+                clip = true
+            }
+            .then(
+                if (style.opaque || glassState == null) {
+                    Modifier.background(style.tint)
+                } else {
+                    Modifier.hazeBlur(HazeInput.Sources(glassState.haze), style.blur)
+                }
+            )
+            .drawWithCache {
+                val path = Path()
+                val matrix = Matrix()
+                val hairlineBrush = hairlineBrush(style.hairlineColor, GlassRim.Full, 24.dp.toPx())
+                val stroke = Stroke(width = 1.dp.toPx() * 2)
+                onDrawWithContent {
+                    drawContent()
+                    fillCookiePath(morph.value, size, path, matrix)
+                    drawPath(path, hairlineBrush, style = stroke)
+                }
+            }
             // Direct clickable with a stable ripple rather than Surface/FAB, so morphing the shape
             // doesn't recreate the ripple indication node on every frame of a press.
             .clickable(
@@ -408,17 +499,29 @@ private val SquareToCookie by lazy {
     Morph(square, MaterialShapes.Cookie6Sided)
 }
 
-/** The add button's outline: a rounded square at 0, a six-sided cookie at 1. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private class CookieMorphShape(private val progress: Float) : Shape {
+private fun fillCookiePath(
+    progress: Float,
+    size: Size,
+    path: Path,
+    matrix: Matrix,
+) {
+    // The morph is drawn in a 1 by 1 box, so it is stretched to the button and re-centred.
+    path.rewind()
+    SquareToCookie.toPath(progress, path)
+    matrix.reset()
+    matrix.scale(x = size.width, y = size.height)
+    path.transform(matrix)
+    path.translate(size.center - path.getBounds().center)
+}
+
+/** The add button's outline: a rounded square at 0, a six-sided cookie at 1. */
+private class CookieMorphShape(private val progress: () -> Float) : Shape {
+    private val path = Path()
+    private val matrix = Matrix()
+
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        // The morph is drawn in a 1 by 1 box, so it is stretched to the button and re-centred.
-        val path = SquareToCookie.toPath(progress)
-        path.transform(Matrix().apply { scale(x = size.width, y = size.height) })
-        path.translate(size.center - path.getBounds().center)
+        fillCookiePath(progress(), size, path, matrix)
         return Outline.Generic(path)
     }
-
-    override fun equals(other: Any?) = other is CookieMorphShape && other.progress == progress
-    override fun hashCode() = progress.hashCode()
 }

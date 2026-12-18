@@ -5,8 +5,8 @@ import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -47,20 +47,30 @@ fun BlurBehindWindow(windowDim: Float? = null) {
     val window = remember(view) { view.dialogWindow() } ?: return
     if (LocalOpaqueGlass.current) return
     val radius = with(LocalDensity.current) { BackdropBlur.roundToPx() }
-    val shown = remember { Animatable(0f) }
     val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val animate = animationsEnabled()
 
-    DisposableEffect(window) {
+    SideEffect(window, windowDim) {
         window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
         if (windowDim != null) {
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window.setDimAmount(windowDim)
         }
-        onDispose { }
     }
     LaunchedEffect(window) {
+        if (!window.windowManager.isCrossWindowBlurEnabled) return@LaunchedEffect
+        if (!animate) {
+            window.attributes = window.attributes.apply { blurBehindRadius = radius }
+            return@LaunchedEffect
+        }
+        val shown = Animatable(0f)
+        var lastPx = -1
         shown.animateTo(1f, spec) {
-            window.attributes = window.attributes.apply { blurBehindRadius = (radius * value).toInt() }
+            val px = (radius * value).toInt()
+            if (px != lastPx) {
+                lastPx = px
+                window.attributes = window.attributes.apply { blurBehindRadius = px }
+            }
         }
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.lorenzozemp.recur.ui.paper.LocalOpaqueGlass
@@ -47,12 +48,15 @@ fun RecurTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colorScheme = when {
-        // Opt-in only. The system builds this palette from the wallpaper.
-        useWallpaperColors && darkTheme -> dynamicDarkColorScheme(context)
-        useWallpaperColors -> dynamicLightColorScheme(context)
-        darkTheme -> RecurDarkColors
-        else -> RecurLightColors
+    val configuration = LocalConfiguration.current
+    val colorScheme = remember(context, useWallpaperColors, darkTheme, configuration) {
+        when {
+            // Opt-in only. The system builds this palette from the wallpaper.
+            useWallpaperColors && darkTheme -> dynamicDarkColorScheme(context)
+            useWallpaperColors -> dynamicLightColorScheme(context)
+            darkTheme -> RecurDarkColors
+            else -> RecurLightColors
+        }
     }
     // At medium or high system contrast, glass turns solid so text never depends on what's behind it.
     val uiModeManager = remember(context) { context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager }

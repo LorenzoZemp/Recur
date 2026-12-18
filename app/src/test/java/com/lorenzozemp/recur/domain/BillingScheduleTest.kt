@@ -81,4 +81,151 @@ class BillingScheduleTest {
         assertEquals(1, BillingSchedule.occurrenceCount(date(2024, 1, 1), Monthly, from, until))
         assertEquals(0, BillingSchedule.occurrenceCount(date(2024, 2, 1), Monthly, from, until))
     }
+
+    @Test fun closedFormMatchesReferenceBinarySearchAcrossAllFrequenciesAndEdgeCases() {
+        val maxOccurrences = BillingSchedule.MAX_OCCURRENCES
+
+        fun refFirstIndexOnOrAfter(
+            date: java.time.LocalDate,
+            startDate: java.time.LocalDate,
+            frequency: PaymentFrequency,
+        ): Int? {
+            var low = 0
+            var high = maxOccurrences
+            while (low < high) {
+                val middle = low + (high - low) / 2
+                if (frequency.occurrence(startDate, middle) < date) low = middle + 1 else high = middle
+            }
+            return if (low < maxOccurrences) low else null
+        }
+
+        fun refTotal(startDate: java.time.LocalDate, frequency: PaymentFrequency, endDate: java.time.LocalDate?): Int {
+            if (endDate == null) return maxOccurrences
+            return refFirstIndexOnOrAfter(endDate.plusDays(1), startDate, frequency) ?: maxOccurrences
+        }
+
+        fun refNextPayment(
+            startDate: java.time.LocalDate,
+            frequency: PaymentFrequency,
+            today: java.time.LocalDate,
+            endDate: java.time.LocalDate?,
+        ): java.time.LocalDate? {
+            val total = refTotal(startDate, frequency, endDate)
+            if (startDate > today) return startDate.takeIf { total > 0 }
+            val index = refFirstIndexOnOrAfter(today.plusDays(1), startDate, frequency) ?: return null
+            return if (index < total) frequency.occurrence(startDate, index) else null
+        }
+
+        fun refCountThrough(
+            startDate: java.time.LocalDate,
+            frequency: PaymentFrequency,
+            today: java.time.LocalDate,
+            endDate: java.time.LocalDate?,
+        ): Int {
+            if (startDate > today) return 0
+            val made = refFirstIndexOnOrAfter(today.plusDays(1), startDate, frequency) ?: maxOccurrences
+            return minOf(made, refTotal(startDate, frequency, endDate))
+        }
+
+        fun refCountWindow(
+            startDate: java.time.LocalDate,
+            frequency: PaymentFrequency,
+            from: java.time.LocalDate,
+            until: java.time.LocalDate,
+            endDate: java.time.LocalDate?,
+        ): Int {
+            if (startDate >= until) return 0
+            val first = refFirstIndexOnOrAfter(from, startDate, frequency) ?: return 0
+            val end = minOf(
+                refFirstIndexOnOrAfter(until, startDate, frequency) ?: maxOccurrences,
+                refTotal(startDate, frequency, endDate),
+            )
+            return if (first < end) end - first else 0
+        }
+
+        val startDates = listOf(
+            date(2023, 1, 28),
+            date(2023, 1, 29),
+            date(2023, 1, 30),
+            date(2023, 1, 31),
+            date(2024, 1, 31),
+            date(2024, 2, 29), // leap day
+            date(2024, 3, 31),
+            date(2024, 4, 30),
+            date(2020, 2, 29),
+            date(2099, 2, 28), // approaching 2100 non-leap century year
+            date(2000, 1, 1),
+        )
+
+        val probeDates = listOf(
+            date(2023, 1, 27),
+            date(2023, 1, 31),
+            date(2023, 2, 27),
+            date(2023, 2, 28),
+            date(2023, 3, 1),
+            date(2024, 2, 28),
+            date(2024, 2, 29),
+            date(2024, 3, 1),
+            date(2024, 3, 30),
+            date(2024, 3, 31),
+            date(2024, 4, 29),
+            date(2024, 4, 30),
+            date(2024, 5, 1),
+            date(2025, 2, 28),
+            date(2028, 2, 28),
+            date(2028, 2, 29),
+            date(2100, 2, 28),
+            date(2100, 3, 1),
+        )
+
+        val endDateOffsets: List<java.time.LocalDate?> = listOf(
+            null,
+            date(2022, 12, 31), // endDate < startDate for most
+            date(2024, 2, 28),
+            date(2024, 2, 29),
+            date(2024, 4, 30),
+            date(2025, 2, 28),
+        )
+
+        for (freq in PaymentFrequency.entries) {
+            for (start in startDates) {
+                for (end in endDateOffsets) {
+                    val expectedFinal = refTotal(start, freq, end).let {
+                        if (it > 0) freq.occurrence(start, it - 1) else null
+                    }
+                    assertEquals(
+                        "finalPaymentDate $freq start=$start end=$end",
+                        if (end == null) null else expectedFinal,
+                        BillingSchedule.finalPaymentDate(start, freq, end),
+                    )
+                    for (today in probeDates) {
+                        val nextMonthStart = YearMonth.from(today).plusMonths(1).atDay(1)
+                        val expectedNext = refNextPayment(start, freq, today, end)
+                        val expectedPaid = refCountThrough(start, freq, today, end)
+                        val expectedRem = refCountWindow(start, freq, today, nextMonthStart, end)
+
+                        assertEquals("next $freq $start $today $end", expectedNext, BillingSchedule.nextPaymentDate(start, freq, today, end))
+                        assertEquals("through $freq $start $today $end", expectedPaid, BillingSchedule.occurrenceCountThrough(start, freq, today, end))
+                        assertEquals("count $freq $start $today $end", expectedRem, BillingSchedule.occurrenceCount(start, freq, today, nextMonthStart, end))
+
+                        val facts = BillingSchedule.scheduleFacts(start, freq, today, nextMonthStart, end)
+                        assertEquals("facts.next $freq $start $today $end", expectedNext, facts.nextPaymentDate)
+                        assertEquals("facts.paid $freq $start $today $end", expectedPaid, facts.paidSoFarCount)
+                        assertEquals("facts.rem $freq $start $today $end", expectedRem, facts.remainingMonthCount)
+                    }
+                }
+            }
+        }
+
+        // Verify MAX_OCCURRENCES boundary across frequencies.
+        val origin = date(2000, 1, 1)
+        for (freq in PaymentFrequency.entries) {
+            val atLast = freq.occurrence(origin, maxOccurrences - 1)
+            val pastLimit = freq.occurrence(origin, maxOccurrences)
+            assertEquals(atLast, BillingSchedule.nextPaymentDate(origin, freq, atLast.minusDays(1)))
+            assertEquals(null, BillingSchedule.nextPaymentDate(origin, freq, atLast))
+            assertEquals(null, BillingSchedule.nextPaymentDate(origin, freq, pastLimit))
+            assertEquals(maxOccurrences, BillingSchedule.occurrenceCountThrough(origin, freq, pastLimit))
+        }
+    }
 }

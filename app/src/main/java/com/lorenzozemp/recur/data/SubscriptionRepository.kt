@@ -1,7 +1,9 @@
 package com.lorenzozemp.recur.data
 
 import com.lorenzozemp.recur.domain.Subscription
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
@@ -20,7 +22,9 @@ interface SubscriptionRepository {
 
 class RoomSubscriptionRepository(private val dao: SubscriptionDao) : SubscriptionRepository {
     override val subscriptions: Flow<List<Subscription>> =
-        dao.observeAll().map { rows -> rows.map { it.toSubscription() } }
+        dao.observeAll()
+            .map { rows -> rows.map { it.toSubscription() } }
+            .flowOn(Dispatchers.Default)
 
     override suspend fun all(): List<Subscription> = dao.getAll().map { it.toSubscription() }
 

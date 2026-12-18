@@ -17,59 +17,92 @@ class BillingAnalytics(
         // started, and ones whose end date has passed. Future starts are listed separately so Spending can show
         // them without changing what the totals mean. One ID set covers both
         // lists so a duplicated record never appears as paid and upcoming.
-        val seenIds = mutableSetOf<UUID>()
-        val contributors = mutableListOf<Subscription>()
-        val upcoming = mutableListOf<Subscription>()
+        val month = YearMonth.from(today)
+        val nextMonthStart = month.plusMonths(1).atDay(1)
+        val seenPaidIds = HashSet<UUID>(subscriptions.size)
+        val paidSoFar = HashMap<UUID, Double>(subscriptions.size)
+        val contributors = ArrayList<Subscription>()
+        val upcomingContributions = ArrayList<UpcomingContribution>()
+
+        var annualizedSpend = 0.0
+        var remainingMonthTotal = 0.0
+        var remainingMonthCount = 0
+        var bestNextSubscription: Subscription? = null
+        var bestNextDate: LocalDate? = null
+
         for (subscription in subscriptions) {
-            if (subscription.price <= 0 || !seenIds.add(subscription.id)) continue
-            if (subscription.hasEnded(today)) continue
-            if (subscription.startDate <= today) contributors += subscription else upcoming += subscription
-        }
+            val firstForId = !paidSoFar.containsKey(subscription.id)
+            if (subscription.price <= 0.0) {
+                if (firstForId) paidSoFar[subscription.id] = 0.0
+                continue
+            }
 
-        val annualizedSpend = contributors.sumOf { it.annualSpend }
+            val firstPaidForId = seenPaidIds.add(subscription.id)
+            if (!firstForId && !firstPaidForId) continue
 
-        val spendingContributions = contributors
-            .map {
-                SpendingContribution(
-                    subscriptionId = it.id,
-                    name = it.name,
-                    emoji = it.emoji,
-                    annualSpend = it.annualSpend,
-                    share = if (annualizedSpend > 0) it.annualSpend / annualizedSpend else 0.0,
+            val facts = BillingSchedule.scheduleFacts(
+                subscription.startDate,
+                subscription.frequency,
+                today,
+                nextMonthStart,
+                subscription.endDate,
+            )
+
+            // If two records ever share an ID, the first one wins. That understates
+            // rather than double-counts what has been paid.
+            if (firstForId) {
+                paidSoFar[subscription.id] = facts.paidSoFarCount * subscription.price
+            }
+
+            if (!firstPaidForId) continue
+
+            if (facts.remainingMonthCount > 0) {
+                remainingMonthTotal += facts.remainingMonthCount * subscription.price
+                remainingMonthCount += facts.remainingMonthCount
+            }
+
+            val nextDate = facts.nextPaymentDate ?: continue
+            if (subscription.startDate <= today) {
+                contributors += subscription
+                annualizedSpend += subscription.annualSpend
+            } else {
+                upcomingContributions += UpcomingContribution(
+                    subscriptionId = subscription.id,
+                    name = subscription.name,
+                    emoji = subscription.emoji,
+                    annualSpend = subscription.annualSpend,
+                    startDate = subscription.startDate,
                 )
             }
-            .sortedWith(
-                compareByDescending<SpendingContribution> { it.annualSpend }
-                    .thenComparing { a, b -> names.compareInsensitive(a.name, b.name) }
-                    .thenComparing { a, b -> compareIds(a.subscriptionId, b.subscriptionId) }
-            )
 
-        val upcomingContributions = upcoming
-            .map {
-                UpcomingContribution(
-                    subscriptionId = it.id,
-                    name = it.name,
-                    emoji = it.emoji,
-                    annualSpend = it.annualSpend,
-                    startDate = it.startDate,
-                )
+            if (isEarlierNextPayment(subscription, nextDate, bestNextSubscription, bestNextDate)) {
+                bestNextSubscription = subscription
+                bestNextDate = nextDate
             }
-            .sortedWith(
-                compareBy<UpcomingContribution> { it.startDate }
-                    .thenComparing { a, b -> names.compareInsensitive(a.name, b.name) }
-                    .thenComparing { a, b -> compareIds(a.subscriptionId, b.subscriptionId) }
-            )
-
-        // If two records ever share an ID, the first one wins. That understates
-        // rather than double-counts what has been paid.
-        val paidSoFar = mutableMapOf<UUID, Double>()
-        for (subscription in subscriptions) {
-            if (subscription.id in paidSoFar) continue
-            val count = BillingSchedule.occurrenceCountThrough(
-                subscription.startDate, subscription.frequency, today, subscription.endDate,
-            )
-            paidSoFar[subscription.id] = count * subscription.price
         }
+
+        val spendingContributions = ArrayList<SpendingContribution>(contributors.size)
+        for (sub in contributors) {
+            val annual = sub.annualSpend
+            spendingContributions += SpendingContribution(
+                subscriptionId = sub.id,
+                name = sub.name,
+                emoji = sub.emoji,
+                annualSpend = annual,
+                share = if (annualizedSpend > 0) annual / annualizedSpend else 0.0,
+            )
+        }
+        spendingContributions.sortWith(
+            compareByDescending<SpendingContribution> { it.annualSpend }
+                .thenComparing { a, b -> names.compareInsensitive(a.name, b.name) }
+                .thenComparing { a, b -> compareIds(a.subscriptionId, b.subscriptionId) }
+        )
+
+        upcomingContributions.sortWith(
+            compareBy<UpcomingContribution> { it.startDate }
+                .thenComparing { a, b -> names.compareInsensitive(a.name, b.name) }
+                .thenComparing { a, b -> compareIds(a.subscriptionId, b.subscriptionId) }
+        )
 
         return BillingSnapshot(
             normalizedMonthlySpend = annualizedSpend / 12,
@@ -78,49 +111,28 @@ class BillingAnalytics(
             spendingContributions = spendingContributions,
             upcomingContributions = upcomingContributions,
             paidSoFarById = paidSoFar,
-            remainingMonth = remainingMonth(subscriptions),
-            nextPaidSubscriptionId = nextPaidSubscriptionId(subscriptions),
+            remainingMonth = RemainingMonthSummary(
+                throughDate = month.atEndOfMonth(),
+                total = remainingMonthTotal,
+                paymentCount = remainingMonthCount,
+            ),
+            nextPaidSubscriptionId = bestNextSubscription?.id,
         )
     }
 
-    /** Payments from today to the end of this month, today included. */
-    private fun remainingMonth(subscriptions: List<Subscription>): RemainingMonthSummary {
-        val month = YearMonth.from(today)
-        val nextMonthStart = month.plusMonths(1).atDay(1)
-        val seenIds = mutableSetOf<UUID>()
-        var total = 0.0
-        var paymentCount = 0
-        for (subscription in subscriptions) {
-            if (subscription.price <= 0 || !seenIds.add(subscription.id)) continue
-            val count = BillingSchedule.occurrenceCount(
-                subscription.startDate, subscription.frequency, from = today, untilExclusive = nextMonthStart,
-                endDate = subscription.endDate,
-            )
-            if (count == 0) continue
-            total += count * subscription.price
-            paymentCount += count
-        }
-        return RemainingMonthSummary(
-            throughDate = month.atEndOfMonth(),
-            total = total,
-            paymentCount = paymentCount,
-        )
+    private fun isEarlierNextPayment(
+        candidate: Subscription,
+        candidateDate: LocalDate,
+        currentBest: Subscription?,
+        currentDate: LocalDate?,
+    ): Boolean {
+        if (currentBest == null || currentDate == null) return true
+        val dateCmp = candidateDate.compareTo(currentDate)
+        if (dateCmp != 0) return dateCmp < 0
+        val nameCmp = names.compareInsensitive(candidate.name, currentBest.name)
+        if (nameCmp != 0) return nameCmp < 0
+        return compareIds(candidate.id, currentBest.id) < 0
     }
-
-    /**
-     * The paid subscription that renews soonest. "Next" means soonest by date,
-     * whatever order the list is sorted in.
-     */
-    private fun nextPaidSubscriptionId(subscriptions: List<Subscription>): UUID? =
-        subscriptions
-            .filter { it.price > 0 }
-            .mapNotNull { subscription -> subscription.nextPaymentDate(today)?.let { subscription to it } }
-            .minWithOrNull(
-                compareBy<Pair<Subscription, LocalDate>> { it.second }
-                    .thenComparing { a, b -> names.compareInsensitive(a.first.name, b.first.name) }
-                    .thenComparing { a, b -> compareIds(a.first.id, b.first.id) }
-            )
-            ?.first?.id
 
     private val Subscription.annualSpend: Double get() = price * frequency.annualizationFactor
 }

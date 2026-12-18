@@ -28,6 +28,16 @@ interface ReminderStateStore {
     var lastCheckedLocal: LocalDateTime?
     /** When the pending alarm is meant to fire, or null when there is none. */
     var scheduledFor: Instant?
+
+    fun writeCheckpoints(
+        lastCheckedAt: Instant?,
+        lastCheckedLocal: LocalDateTime?,
+        scheduledFor: Instant?,
+    ) {
+        this.lastCheckedAt = lastCheckedAt
+        this.lastCheckedLocal = lastCheckedLocal
+        this.scheduledFor = scheduledFor
+    }
 }
 
 /**
@@ -61,11 +71,9 @@ class ReminderEngine(
     fun sync(subscriptions: List<Subscription>, enabled: Boolean) {
         if (!enabled || !notifier.canPost()) {
             alarms.cancel()
-            store.scheduledFor = null
             // Forget the checkpoint too, so turning reminders back on later
             // starts from that moment instead of replaying what was missed.
-            store.lastCheckedAt = null
-            store.lastCheckedLocal = null
+            store.writeCheckpoints(lastCheckedAt = null, lastCheckedLocal = null, scheduledFor = null)
             return
         }
 
@@ -90,11 +98,9 @@ class ReminderEngine(
                 .filter { it.paymentDate >= nowLocal.toLocalDate() }
                 .forEach(notifier::post)
         }
-        store.lastCheckedAt = instant
-        store.lastCheckedLocal = effectiveNow
 
         val next = ReminderPlanner.nextDelivery(subscriptions, effectiveNow)?.atZone(zoneId)?.toInstant()
         if (next != null) alarms.schedule(next) else alarms.cancel()
-        store.scheduledFor = next
+        store.writeCheckpoints(lastCheckedAt = instant, lastCheckedLocal = effectiveNow, scheduledFor = next)
     }
 }

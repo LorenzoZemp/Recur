@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -19,14 +18,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.lorenzozemp.recur.ui.theme.LocalRecurDarkTheme
 import dev.chrisbanes.haze.HazeInput
@@ -86,6 +91,11 @@ class GlassStyle internal constructor(
     internal val blur: HazeBlurStyle,
 )
 
+private val SaturationEffect = HazeColorEffect.colorFilter(
+    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.5f) }),
+)
+private val EmptyBlurStyle: HazeBlurStyle = HazeBlurStyle
+
 object GlassDefaults {
     /**
      * @param tint the glass colour, shown at about 75% over the blur. Surface container low by
@@ -102,7 +112,7 @@ object GlassDefaults {
                 tint = tint,
                 hairlineColor = hairlineColor(dark),
                 opaque = solid,
-                blur = frost(tint),
+                blur = if (solid) EmptyBlurStyle else frost(tint),
             )
         }
     }
@@ -131,17 +141,19 @@ object GlassDefaults {
     internal fun hairlineColor(dark: Boolean) = Color.White.copy(alpha = if (dark) 0.14f else 0.85f)
 
     // Blur, then lift the colour a little so what's behind shows through as colour, not grey.
-    internal fun frost(tint: Color, tintAlpha: Float = 0.75f) = HazeBlurStyle {
-        blurRadius(24.dp)
-        // Haze adds grain by default; at its blur's reduced resolution it scales up to blotches.
-        noiseFactor(0f)
-        colorEffects(
-            listOf(
-                HazeColorEffect.colorFilter(ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.5f) })),
-                HazeColorEffect.tint(tint.copy(alpha = tintAlpha)),
-            ),
+    internal fun frost(tint: Color, tintAlpha: Float = 0.75f): HazeBlurStyle {
+        val effects = listOf(
+            SaturationEffect,
+            HazeColorEffect.tint(tint.copy(alpha = tintAlpha)),
         )
-        fallbackColorEffect(HazeColorEffect.tint(tint))
+        val fallback = HazeColorEffect.tint(tint)
+        return HazeBlurStyle {
+            blurRadius(24.dp)
+            // Haze adds grain by default; at its blur's reduced resolution it scales up to blotches.
+            noiseFactor(0f)
+            colorEffects(effects)
+            fallbackColorEffect(fallback)
+        }
     }
 }
 
@@ -182,13 +194,76 @@ fun Modifier.glassShadow(shape: Shape): Modifier =
  * A 1dp edge of light, full strength where the light lands and fading across the shape. The
  * stroke straddles the outline, so it's drawn twice as wide and the clip keeps the inner half.
  */
-fun Modifier.glassHairline(shape: Shape, color: Color, rim: GlassRim = GlassRim.Full): Modifier = drawWithCache {
-    val outline = shape.createOutline(size, layoutDirection, this)
-    val brush = hairlineBrush(color, rim, TopRimFade.toPx())
-    val stroke = Stroke(width = HairlineWidth.toPx() * 2)
-    onDrawWithContent {
+fun Modifier.glassHairline(shape: Shape, color: Color, rim: GlassRim = GlassRim.Full): Modifier =
+    this then GlassHairlineElement(shape, color, rim)
+
+private data class GlassHairlineElement(
+    val shape: Shape,
+    val color: Color,
+    val rim: GlassRim,
+) : ModifierNodeElement<GlassHairlineNode>() {
+    override fun create() = GlassHairlineNode(shape, color, rim)
+
+    override fun update(node: GlassHairlineNode) {
+        node.update(shape, color, rim)
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "glassHairline"
+        properties["shape"] = shape
+        properties["color"] = color
+        properties["rim"] = rim
+    }
+}
+
+private class GlassHairlineNode(
+    private var shape: Shape,
+    private var color: Color,
+    private var rim: GlassRim,
+) : Modifier.Node(), DrawModifierNode {
+    private var cachedOutline: Outline? = null
+    private var cachedBrush: Brush? = null
+    private var cachedStroke: Stroke? = null
+
+    private var lastSize = Size.Unspecified
+    private var lastLayoutDirection: LayoutDirection? = null
+    private var lastDensity = Float.NaN
+    private var lastFontScale = Float.NaN
+    private var lastShape: Shape? = null
+    private var lastColor = Color.Unspecified
+    private var lastRim: GlassRim? = null
+
+    fun update(shape: Shape, color: Color, rim: GlassRim) {
+        this.shape = shape
+        this.color = color
+        this.rim = rim
+    }
+
+    override fun ContentDrawScope.draw() {
         drawContent()
-        drawOutline(outline, brush, style = stroke)
+        if (size.isEmpty()) return
+
+        val densityChanged = lastDensity != density || lastFontScale != fontScale
+        val sizeOrDirChanged = lastSize != size || lastLayoutDirection != layoutDirection
+
+        if (cachedOutline == null || lastShape != shape || sizeOrDirChanged || densityChanged) {
+            cachedOutline = shape.createOutline(size, layoutDirection, this)
+            lastShape = shape
+            lastSize = size
+            lastLayoutDirection = layoutDirection
+        }
+        if (cachedBrush == null || lastColor != color || lastRim != rim || densityChanged) {
+            cachedBrush = hairlineBrush(color, rim, TopRimFade.toPx())
+            lastColor = color
+            lastRim = rim
+        }
+        if (cachedStroke == null || densityChanged) {
+            cachedStroke = Stroke(width = HairlineWidth.toPx() * 2)
+        }
+        lastDensity = density
+        lastFontScale = fontScale
+
+        drawOutline(cachedOutline!!, cachedBrush!!, style = cachedStroke!!)
     }
 }
 

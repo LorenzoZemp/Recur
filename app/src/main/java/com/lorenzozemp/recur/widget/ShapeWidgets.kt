@@ -12,9 +12,12 @@ import android.graphics.RectF
 import androidx.core.graphics.createBitmap
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.sqrt
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -62,30 +65,56 @@ abstract class ShapeWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val source = loadWidgetSource(context)
+        val shapeCache = HashMap<Pair<RoundedPolygon, Int>, Bitmap>()
+        val pictureCache = TextPictureCache(context)
         provideContent {
             val data = source()
-            RecurWidgetTheme(context, data.preferences) { Shaped(context, data) }
+            CompositionLocalProvider(LocalTextPictureCache provides pictureCache) {
+                RecurWidgetTheme(context, data.preferences) { Shaped(context, data, shapeCache) }
+            }
         }
     }
 
     /** The picture shown in the widget picker, drawn from sample data. */
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         val data = previewWidgetSource(context)
-        provideContent { RecurWidgetTheme(context, data.preferences) { Shaped(context, data) } }
+        val shapeCache = HashMap<Pair<RoundedPolygon, Int>, Bitmap>()
+        val pictureCache = TextPictureCache(context)
+        provideContent {
+            CompositionLocalProvider(LocalTextPictureCache provides pictureCache) {
+                RecurWidgetTheme(context, data.preferences) { Shaped(context, data, shapeCache) }
+            }
+        }
+    }
+
+    override fun onCompositionError(
+        context: Context,
+        glanceId: GlanceId,
+        appWidgetId: Int,
+        throwable: Throwable,
+    ) {
+        showWidgetErrorFallback(context, appWidgetId)
     }
 
     @Composable
-    private fun Shaped(context: Context, data: WidgetSource) {
+    private fun Shaped(
+        context: Context,
+        data: WidgetSource,
+        shapeCache: HashMap<Pair<RoundedPolygon, Int>, Bitmap>,
+    ) {
         val size = LocalSize.current
         // The shape stays square, as large as the smaller side allows.
         val side = minOf(size.width, size.height)
-        val pixels = (side.value * context.resources.displayMetrics.density).toInt().coerceIn(64, MaxPixels)
+        val capPixels = sqrt((calculateWidgetMemoryCapBytes(context) / 8L).toDouble()).toInt().coerceAtLeast(64)
+        val maxPixels = minOf(MaxPixels, capPixels)
+        val pixels = (side.value * context.resources.displayMetrics.density).toInt().coerceIn(64, maxPixels)
+        val bitmap = shapeCache.getOrPut(shape to pixels) { shapeBitmap(shape, pixels) }
         Box(
             modifier = GlanceModifier.fillMaxSize().clickable(openApp(context)),
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                provider = ImageProvider(shapeBitmap(shape, pixels)),
+                provider = ImageProvider(bitmap),
                 // Decorative: the text on top is what gets read out.
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(LocalWidgetColors.current.container),
@@ -97,7 +126,7 @@ abstract class ShapeWidget : GlanceAppWidget() {
 
     private companion object {
         // A widget's pictures travel to the launcher, which limits their size.
-        const val MaxPixels = 720
+        const val MaxPixels = 480
     }
 }
 
@@ -108,7 +137,7 @@ class ArchWidget : ShapeWidget() {
     @Composable
     override fun ShapeContent(context: Context, data: WidgetSource, side: Dp) {
         val colors = LocalWidgetColors.current
-        val summary = data.summary(upcomingLimit = 0)
+        val summary = remember(data) { data.summary(upcomingLimit = 0) }
         // The arch narrows towards the top, so the text sits a little low and stays narrow.
         val textWidth = side * 0.68f
         Column(
@@ -118,7 +147,18 @@ class ArchWidget : ShapeWidget() {
             WidgetText(context.getString(R.string.widget_left_this_month), 12f, colors.dim, cut = Cut.Emphasis, maxWidth = textWidth, shrinkToFit = true)
             Spacer(GlanceModifier.height(4.dp))
             if (summary.hasSubscriptions) {
-                Picture(amountPicture(context, data.money, summary.total, textWidth, largest = 44f, smallestWithCents = 30f), colors.ink)
+                Picture(
+                    amountPicture(
+                        context,
+                        data.money,
+                        summary.total,
+                        textWidth,
+                        largest = 44f,
+                        smallestWithCents = 30f,
+                        cache = LocalTextPictureCache.current,
+                    ),
+                    colors.ink,
+                )
                 Spacer(GlanceModifier.height(4.dp))
                 WidgetText(data.paymentCountLabel(context, summary), 12f, colors.dim, maxWidth = textWidth, shrinkToFit = true)
             } else {
@@ -135,7 +175,7 @@ class CloverWidget : ShapeWidget() {
     @Composable
     override fun ShapeContent(context: Context, data: WidgetSource, side: Dp) {
         val colors = LocalWidgetColors.current
-        val summary = data.summary(upcomingLimit = 0)
+        val summary = remember(data) { data.summary(upcomingLimit = 0) }
         val textWidth = side * 0.62f
         Column(modifier = GlanceModifier.width(textWidth), horizontalAlignment = Alignment.CenterHorizontally) {
             if (summary.hasSubscriptions) {
@@ -168,16 +208,8 @@ class CloverWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CloverWidget()
 }
 
-private val shapeBitmapCache = object : LinkedHashMap<Pair<RoundedPolygon, Int>, Bitmap>(8, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<RoundedPolygon, Int>, Bitmap>): Boolean = size > 8
-}
-
 /** Draws a Material shape in white, filling a square picture [pixels] wide. */
 private fun shapeBitmap(shape: RoundedPolygon, pixels: Int): Bitmap {
-    val key = shape to pixels
-    synchronized(shapeBitmapCache) {
-        shapeBitmapCache[key]?.let { return it }
-    }
     val path = shape.toPath()
     // Material shapes are defined on a tiny square; stretch this one to the picture.
     val bounds = RectF().also { path.computeBounds(it, true) }
@@ -185,8 +217,5 @@ private fun shapeBitmap(shape: RoundedPolygon, pixels: Int): Bitmap {
     path.transform(Matrix().apply { setRectToRect(bounds, target, Matrix.ScaleToFit.CENTER) })
     val bitmap = createBitmap(pixels, pixels)
     Canvas(bitmap).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-    synchronized(shapeBitmapCache) {
-        shapeBitmapCache[key] = bitmap
-    }
     return bitmap
 }

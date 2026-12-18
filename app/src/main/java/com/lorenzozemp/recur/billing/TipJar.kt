@@ -18,6 +18,7 @@ import com.android.billingclient.api.consumePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** What happened after the person bought a beer. */
 enum class TipEvent {
@@ -58,34 +60,44 @@ interface TipJar {
  * Play Console yet, [price] simply stays null and Settings hides the row.
  */
 class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
+    private val appContext = context.applicationContext
+
     private val _price = MutableStateFlow<String?>(null)
     override val price: StateFlow<String?> = _price.asStateFlow()
 
     private val _events = MutableSharedFlow<TipEvent>(extraBufferCapacity = 4)
     override val events: Flow<TipEvent> = _events.asSharedFlow()
 
+    @Volatile
     private var beer: ProductDetails? = null
     // Serialises refreshes from startup and foreground so beer loading and consumption never overlap.
     private val refreshMutex = Mutex()
+    private val refreshQueued = AtomicBoolean(false)
+    private var hasRefreshed = false
+    private var lastRefreshNanos = 0L
     // Tokens already consumed in this process, guarded by refreshMutex to prevent duplicate Thanks.
     private val consumedTokens = mutableSetOf<String>()
 
-    private val client = BillingClient.newBuilder(context.applicationContext)
-        .setListener { result, purchases -> onPurchasesUpdated(result, purchases) }
-        // Needed for payments that finish later, like cash at a shop.
-        .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
-        // Reconnects to the Play Store by itself if Android stops its service.
-        .enableAutoServiceReconnection()
-        .build()
+    private val client: BillingClient by lazy {
+        BillingClient.newBuilder(appContext)
+            .setListener { result, purchases -> onPurchasesUpdated(result, purchases) }
+            // Needed for payments that finish later, like cash at a shop.
+            .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+            // Reconnects to the Play Store by itself if Android stops its service.
+            .enableAutoServiceReconnection()
+            .build()
+    }
 
     init {
-        client.startConnection(object : BillingClientStateListener {
-            override fun onBillingSetupFinished(result: BillingResult) {
-                if (result.responseCode == BillingResponseCode.OK) refresh()
-            }
+        scope.launch(Dispatchers.IO) {
+            client.startConnection(object : BillingClientStateListener {
+                override fun onBillingSetupFinished(result: BillingResult) {
+                    if (result.responseCode == BillingResponseCode.OK && beer == null) refresh()
+                }
 
-            override fun onBillingServiceDisconnected() = Unit
-        })
+                override fun onBillingServiceDisconnected() = Unit
+            })
+        }
     }
 
     override fun buy(activity: Activity) {
@@ -101,11 +113,20 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
         )
     }
 
-    override fun refresh() {
+    override fun refresh() = refresh(minIntervalMs = 500L)
+
+    private fun refresh(minIntervalMs: Long) {
+        // Coalesce queued refresh calls before entering the lock.
+        if (!refreshQueued.compareAndSet(false, true)) return
         // Don't guard on client.isReady: with auto-reconnection enabled, making a billing call
         // while disconnected is what triggers Play Billing to reconnect.
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             refreshMutex.withLock {
+                refreshQueued.set(false)
+                val now = System.nanoTime()
+                if (hasRefreshed && minIntervalMs > 0L && now - lastRefreshNanos < minIntervalMs * 1_000_000L) {
+                    return@withLock
+                }
                 if (beer == null) loadBeer()
                 // Google refunds a purchase that isn't consumed within three days.
                 // A payment that cleared while Recur was closed, or one interrupted
@@ -114,6 +135,8 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
                 val owned = client.queryPurchasesAsync(params)
                 if (owned.billingResult.responseCode == BillingResponseCode.OK) {
                     owned.purchasesList.filter { it.isBeer }.forEach { consumeAndThank(it) }
+                    hasRefreshed = true
+                    lastRefreshNanos = System.nanoTime()
                 }
             }
         }
@@ -135,7 +158,7 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
     private fun onPurchasesUpdated(result: BillingResult, purchases: List<Purchase>?) {
         // A prior purchase whose consume failed blocks buying again until it is consumed.
         if (result.responseCode == BillingResponseCode.ITEM_ALREADY_OWNED) {
-            refresh()
+            refresh(minIntervalMs = 0L)
             return
         }
         // A cancelled sheet or a failed payment needs no message; Google Play already explained.
@@ -146,7 +169,7 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
             .forEach { _events.tryEmit(TipEvent.Pending) }
         val purchased = beerPurchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
         if (purchased.isNotEmpty()) {
-            scope.launch {
+            scope.launch(Dispatchers.IO) {
                 refreshMutex.withLock {
                     purchased.forEach { consumeAndThank(it) }
                 }

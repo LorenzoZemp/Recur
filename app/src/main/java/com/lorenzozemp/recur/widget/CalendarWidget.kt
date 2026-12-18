@@ -2,6 +2,8 @@ package com.lorenzozemp.recur.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -63,26 +65,47 @@ class CalendarWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val source = loadWidgetSource(context)
+        val pictureCache = TextPictureCache(context)
         provideContent {
             val data = source()
             val view = CalendarView.from(currentState<Preferences>(), data.today)
-            RecurWidgetTheme(context, data.preferences) { Content(context, data, view) }
+            CompositionLocalProvider(LocalTextPictureCache provides pictureCache) {
+                RecurWidgetTheme(context, data.preferences) { Content(context, data, view) }
+            }
         }
     }
 
     /** The picture shown in the widget picker, drawn from sample data. */
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         val data = previewWidgetSource(context)
-        provideContent { RecurWidgetTheme(context, data.preferences) { Content(context, data, CalendarView(java.time.YearMonth.from(data.today), data.today)) } }
+        val pictureCache = TextPictureCache(context)
+        provideContent {
+            CompositionLocalProvider(LocalTextPictureCache provides pictureCache) {
+                RecurWidgetTheme(context, data.preferences) {
+                    Content(context, data, CalendarView(YearMonth.from(data.today), data.today))
+                }
+            }
+        }
+    }
+
+    override fun onCompositionError(
+        context: Context,
+        glanceId: GlanceId,
+        appWidgetId: Int,
+        throwable: Throwable,
+    ) {
+        showWidgetErrorFallback(context, appWidgetId)
     }
 
     @Composable
     private fun Content(context: Context, data: WidgetSource, view: CalendarView) {
         val colors = LocalWidgetColors.current
         val environment = data.environment
-        val snapshot = CalendarBilling(data.today, environment.firstDayOfWeek, environment.locale, NameOrdering(environment.locale))
-            .snapshot(data.subscriptions, view.month)
-        val weeks = snapshot.days.chunked(7)
+        val snapshot = remember(data, view.month) {
+            CalendarBilling(data.today, environment.firstDayOfWeek, environment.locale, NameOrdering(environment.locale))
+                .snapshot(data.subscriptions, view.month)
+        }
+        val weeks = remember(snapshot) { snapshot.days.chunked(7) }
         // Share the height left after the header, weekday row and footer between the weeks.
         val gridHeight = LocalSize.current.height - Padding * 2 - HeaderHeight - WeekdayHeight - FooterHeight - FooterGap
         val markerSize = minOf(34.dp, gridHeight / weeks.size - 2.dp).coerceAtLeast(20.dp)
@@ -250,7 +273,13 @@ class CalendarWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Room for cents here, so only a zero is shortened.
-            val amount = textPicture(context, if (total == 0.0) data.money.formatWhole(0.0) else data.money.format(total), 20f, Cut.Figure)
+            val amount = textPicture(
+                context,
+                if (total == 0.0) data.money.formatWhole(0.0) else data.money.format(total),
+                20f,
+                Cut.Figure,
+                cache = LocalTextPictureCache.current,
+            )
             val hasEmoji = payments.isNotEmpty()
             // Whatever the amount and emoji leave is what the name may use before it is cut short.
             val textWidth = (LocalSize.current.width - Padding * 2 - 28.dp - amount.width - 8.dp - if (hasEmoji) 42.dp else 0.dp).coerceAtLeast(1.dp)

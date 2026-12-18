@@ -12,6 +12,7 @@ import com.lorenzozemp.recur.domain.CurrencyChoices
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -70,16 +71,17 @@ class DataStorePreferencesStore(private val dataStore: DataStore<Preferences>) :
             if (error is IOException) emit(emptyPreferences()) else throw error
         }
         .map { stored ->
-        UserPreferences(
-            appearance = AppAppearance.fromStorageKey(stored[Keys.appearance]),
-            sortOrder = SubscriptionSortOrder.fromStorageKey(stored[Keys.sortOrder]),
-            remindersEnabled = stored[Keys.remindersEnabled] ?: false,
-            useWallpaperColors = stored[Keys.useWallpaperColors] ?: false,
-            toolbarSide = ToolbarSide.fromStorageKey(stored[Keys.toolbarSide]),
-            // A code Recur no longer offers reads as Auto rather than failing.
-            currencyCode = CurrencyChoices.find(stored[Keys.currencyCode])?.currencyCode,
-        )
-    }
+            UserPreferences(
+                appearance = AppAppearance.fromStorageKey(stored[Keys.appearance]),
+                sortOrder = SubscriptionSortOrder.fromStorageKey(stored[Keys.sortOrder]),
+                remindersEnabled = stored[Keys.remindersEnabled] ?: false,
+                useWallpaperColors = stored[Keys.useWallpaperColors] ?: false,
+                toolbarSide = ToolbarSide.fromStorageKey(stored[Keys.toolbarSide]),
+                // A code Recur no longer offers reads as Auto rather than failing.
+                currencyCode = CurrencyChoices.find(stored[Keys.currencyCode])?.currencyCode,
+            )
+        }
+        .distinctUntilChanged()
 
     override suspend fun setAppearance(appearance: AppAppearance) {
         dataStore.edit { it[Keys.appearance] = appearance.storageKey }

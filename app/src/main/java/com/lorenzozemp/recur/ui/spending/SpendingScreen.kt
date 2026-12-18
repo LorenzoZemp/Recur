@@ -26,31 +26,40 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lorenzozemp.recur.R
+import com.lorenzozemp.recur.domain.MoneyFormatter
 import com.lorenzozemp.recur.domain.SpendingContribution
 import com.lorenzozemp.recur.domain.UpcomingContribution
 import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.RecurUiState
 import com.lorenzozemp.recur.ui.paper.HeroAmount
+import com.lorenzozemp.recur.ui.paper.PreloadSwipeFonts
 import com.lorenzozemp.recur.ui.paper.RowEmoji
 import com.lorenzozemp.recur.ui.paper.ScreenTitle
 import com.lorenzozemp.recur.ui.paper.SectionHeader
+import com.lorenzozemp.recur.ui.paper.SwipeablePaymentRow
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import java.text.NumberFormat
+import java.time.LocalDate
 import java.util.UUID
+
+private val DesaturatedColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
 /** The projected yearly cost, and each subscription's share of it. */
 @Composable
@@ -58,18 +67,34 @@ fun SpendingScreen(
     state: RecurUiState,
     contentPadding: PaddingValues,
     onOpen: (UUID) -> Unit,
+    onEdit: (UUID) -> Unit,
+    onDelete: (UUID) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    val dates = remember(state.environment.locale) { DateFormats(state.environment.locale) }
+    val locale = state.environment.locale
+    val dates = remember(locale) { DateFormats.forLocale(locale) }
+    val view = LocalView.current
+    val editLabel = stringResource(R.string.action_edit)
+    val deleteLabel = stringResource(R.string.action_delete)
+    val percentWhole = remember(locale) {
+        NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 0 }
+    }
+    val percentFine = remember(locale) {
+        NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 2 }
+    }
+    val stackAmount = LocalDensity.current.fontScale >= 1.5f
+    val money = state.money
+    val today = state.today
     val billing = state.billing
+    PreloadSwipeFonts()
     LazyColumn(modifier = modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
-        item(key = "title") { ScreenTitle(stringResource(R.string.spending_title), Modifier.gutter()) }
-        item(key = "hero") { SpendingHero(state, dates, Modifier.gutter()) }
-        item(key = "header") { SectionHeader(stringResource(R.string.spending_cost_breakdown), Modifier.gutter()) }
+        item(key = "title", contentType = "title") { ScreenTitle(stringResource(R.string.spending_title), Modifier.gutter()) }
+        item(key = "hero", contentType = "hero") { SpendingHero(state, dates, Modifier.gutter()) }
+        item(key = "header", contentType = "header") { SectionHeader(stringResource(R.string.spending_cost_breakdown), Modifier.gutter()) }
 
         if (state.isLoaded && billing.spendingContributions.isEmpty() && billing.upcomingContributions.isEmpty()) {
-            item(key = "empty") {
+            item(key = "empty", contentType = "empty") {
                 Text(
                     stringResource(R.string.spending_empty),
                     style = RecurType.bodyLarge,
@@ -78,13 +103,57 @@ fun SpendingScreen(
                 )
             }
         }
-        items(billing.spendingContributions, key = { it.subscriptionId }) { contribution ->
-            ContributionRow(contribution, state, onOpen = { onOpen(contribution.subscriptionId) }, Modifier.animateItem())
+        items(
+            billing.spendingContributions,
+            key = { it.subscriptionId.toString() },
+            contentType = { "contribution" },
+        ) { contribution ->
+            val percentFormat = if (contribution.shareFractionDigits == 0) percentWhole else percentFine
+            SwipeablePaymentRow(
+                view = view,
+                onEdit = { onEdit(contribution.subscriptionId) },
+                onDelete = { onDelete(contribution.subscriptionId) },
+                modifier = Modifier.animateItem(),
+            ) {
+                ContributionRow(
+                    contribution = contribution,
+                    money = money,
+                    percentFormat = percentFormat,
+                    stackAmount = stackAmount,
+                    editLabel = editLabel,
+                    deleteLabel = deleteLabel,
+                    onOpen = { onOpen(contribution.subscriptionId) },
+                    onEdit = { onEdit(contribution.subscriptionId) },
+                    onDelete = { onDelete(contribution.subscriptionId) },
+                )
+            }
         }
         // Subscriptions that haven't started sit at the end with no heading:
         // visible, but clearly not part of the total yet.
-        items(billing.upcomingContributions, key = { it.subscriptionId }) { upcoming ->
-            UpcomingRow(upcoming, state, dates, onOpen = { onOpen(upcoming.subscriptionId) }, Modifier.animateItem())
+        items(
+            billing.upcomingContributions,
+            key = { it.subscriptionId.toString() },
+            contentType = { "upcoming" },
+        ) { upcoming ->
+            SwipeablePaymentRow(
+                view = view,
+                onEdit = { onEdit(upcoming.subscriptionId) },
+                onDelete = { onDelete(upcoming.subscriptionId) },
+                modifier = Modifier.animateItem(),
+            ) {
+                UpcomingRow(
+                    upcoming = upcoming,
+                    money = money,
+                    today = today,
+                    dates = dates,
+                    stackAmount = stackAmount,
+                    editLabel = editLabel,
+                    deleteLabel = deleteLabel,
+                    onOpen = { onOpen(upcoming.subscriptionId) },
+                    onEdit = { onEdit(upcoming.subscriptionId) },
+                    onDelete = { onDelete(upcoming.subscriptionId) },
+                )
+            }
         }
     }
 }
@@ -145,16 +214,20 @@ private fun Modifier.spendingRow(onOpen: () -> Unit, minHeight: androidx.compose
 @Composable
 private fun ContributionRow(
     contribution: SpendingContribution,
-    state: RecurUiState,
+    money: MoneyFormatter,
+    percentFormat: NumberFormat,
+    stackAmount: Boolean,
+    editLabel: String,
+    deleteLabel: String,
     onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val perYear = stringResource(R.string.spending_per_year, state.money.format(contribution.annualSpend))
-    val percent = remember(contribution.share, state.environment.locale) {
-        NumberFormat.getPercentInstance(state.environment.locale)
-            .apply { maximumFractionDigits = contribution.shareFractionDigits }
-            .format(contribution.share)
+    val perYear = stringResource(R.string.spending_per_year, money.format(contribution.annualSpend))
+    val percent = remember(contribution.share, percentFormat) {
+        percentFormat.format(contribution.share)
     }
     val share = stringResource(R.string.spending_share, percent)
     Row(
@@ -165,13 +238,17 @@ private fun ContributionRow(
                 contentDescription = contribution.name
                 stateDescription = "$perYear, $share"
                 onClick { onOpen(); true }
+                customActions = listOf(
+                    CustomAccessibilityAction(editLabel) { onEdit(); true },
+                    CustomAccessibilityAction(deleteLabel) { onDelete(); true },
+                )
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RecurDimens.space5),
     ) {
         RowEmoji(contribution.emoji)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RecurDimens.space2)) {
-            NameAndAmount(contribution.name, perYear, colors.onSurface)
+            NameAndAmount(contribution.name, perYear, colors.onSurface, stackAmount)
             Text(share, style = RecurType.bodySmall, color = colors.onSurfaceVariant)
             // The flat bar on purpose: Material's wavy one means "working on it".
             LinearProgressIndicator(
@@ -191,13 +268,19 @@ private fun ContributionRow(
 @Composable
 private fun UpcomingRow(
     upcoming: UpcomingContribution,
-    state: RecurUiState,
+    money: MoneyFormatter,
+    today: LocalDate,
     dates: DateFormats,
+    stackAmount: Boolean,
+    editLabel: String,
+    deleteLabel: String,
     onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val amount = state.money.format(upcoming.annualSpend)
+    val amount = money.format(upcoming.annualSpend)
     val spoken = stringResource(R.string.spending_upcoming_spoken, dates.dayMonthWide(upcoming.startDate), amount)
     Row(
         modifier = modifier
@@ -207,6 +290,10 @@ private fun UpcomingRow(
                 contentDescription = upcoming.name
                 stateDescription = spoken
                 onClick { onOpen(); true }
+                customActions = listOf(
+                    CustomAccessibilityAction(editLabel) { onEdit(); true },
+                    CustomAccessibilityAction(deleteLabel) { onDelete(); true },
+                )
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(RecurDimens.space5),
@@ -216,13 +303,13 @@ private fun UpcomingRow(
             // Greyed and faded so the picture reads as "not yet" as well as the words.
             Modifier.graphicsLayer {
                 alpha = 0.5f
-                colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+                colorFilter = DesaturatedColorFilter
             },
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RecurDimens.space2)) {
-            NameAndAmount(upcoming.name, stringResource(R.string.spending_per_year, amount), colors.onSurfaceVariant)
+            NameAndAmount(upcoming.name, stringResource(R.string.spending_per_year, amount), colors.onSurfaceVariant, stackAmount)
             Text(
-                stringResource(R.string.spending_starting, dates.shortStart(upcoming.startDate, state.today)),
+                stringResource(R.string.spending_starting, dates.shortStart(upcoming.startDate, today)),
                 style = RecurType.bodySmall,
                 color = colors.onSurfaceVariant,
             )
@@ -235,9 +322,14 @@ private fun UpcomingRow(
  * stays whole; at large text sizes the amount moves underneath instead.
  */
 @Composable
-private fun NameAndAmount(name: String, amount: String, nameColor: androidx.compose.ui.graphics.Color) {
+private fun NameAndAmount(
+    name: String,
+    amount: String,
+    nameColor: androidx.compose.ui.graphics.Color,
+    stackAmount: Boolean,
+) {
     val colors = MaterialTheme.colorScheme
-    if (LocalDensity.current.fontScale >= 1.5f) {
+    if (stackAmount) {
         Text(name, style = RecurType.titleMedium, color = nameColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(amount, style = RecurType.bodyMediumTabular, color = colors.onSurfaceVariant)
     } else {

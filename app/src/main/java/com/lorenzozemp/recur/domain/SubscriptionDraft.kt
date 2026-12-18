@@ -1,11 +1,11 @@
 package com.lorenzozemp.recur.domain
 
 import android.os.Build
-import java.math.BigDecimal
 import java.text.BreakIterator
 import java.text.DecimalFormatSymbols
 import java.time.LocalDate
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What the editor form holds while someone is typing.
@@ -86,6 +86,12 @@ data class SubscriptionDraft(
     companion object {
         const val MAX_NAME_LENGTH = 26
 
+        private val LINE_BREAKS = Regex("[\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]+")
+        private val symbolsCache = ConcurrentHashMap<Locale, DecimalFormatSymbols>()
+
+        private fun decimalSymbols(locale: Locale): DecimalFormatSymbols =
+            symbolsCache.computeIfAbsent(locale, DecimalFormatSymbols::getInstance)
+
         /** A draft for editing [subscription], with the price shown the way this locale writes it. */
         fun from(subscription: Subscription, locale: Locale) = SubscriptionDraft(
             name = subscription.name,
@@ -103,14 +109,14 @@ data class SubscriptionDraft(
          * editor and pressing Save never rounds the amount.
          */
         fun priceText(price: Double, locale: Locale): String {
-            val plain = BigDecimal(price.toString()).stripTrailingZeros().toPlainString()
-            return plain.replace('.', DecimalFormatSymbols.getInstance(locale).decimalSeparator)
+            val plain = java.math.BigDecimal(price.toString()).stripTrailingZeros().toPlainString()
+            return plain.replace('.', decimalSymbols(locale).decimalSeparator)
         }
 
         /** A zero price the way this locale types it: "0.00", "0,00", or "0" for yen. */
         fun pricePlaceholder(locale: Locale, fractionDigits: Int): String {
             if (fractionDigits <= 0) return "0"
-            return "0" + DecimalFormatSymbols.getInstance(locale).decimalSeparator + "0".repeat(fractionDigits)
+            return "0" + decimalSymbols(locale).decimalSeparator + "0".repeat(fractionDigits)
         }
 
         /**
@@ -122,16 +128,16 @@ data class SubscriptionDraft(
          * That one can still be shortened, just not lengthened.
          */
         fun limitPriceDecimals(previous: String, typed: String, locale: Locale, fractionDigits: Int): String {
-            val separator = DecimalFormatSymbols.getInstance(locale).decimalSeparator
-            // How many characters go past what the currency allows. Without decimals, the separator itself is one.
-            fun excess(text: String): Int {
-                val at = text.indexOf(separator)
-                if (at < 0) return 0
-                val decimals = text.length - at - 1
-                return if (fractionDigits <= 0) decimals + 1 else maxOf(0, decimals - fractionDigits)
-            }
-            val over = excess(typed)
-            return if (over == 0 || over <= excess(previous)) typed else previous
+            val separator = decimalSymbols(locale).decimalSeparator
+            val over = excessDecimals(typed, separator, fractionDigits)
+            return if (over == 0 || over <= excessDecimals(previous, separator, fractionDigits)) typed else previous
+        }
+
+        private fun excessDecimals(text: String, separator: Char, fractionDigits: Int): Int {
+            val at = text.indexOf(separator)
+            if (at < 0) return 0
+            val decimals = text.length - at - 1
+            return if (fractionDigits <= 0) decimals + 1 else maxOf(0, decimals - fractionDigits)
         }
 
         /**
@@ -139,8 +145,17 @@ data class SubscriptionDraft(
          * limit without cutting an emoji or accented letter in half.
          */
         fun sanitizeNameInput(value: String): String {
-            val singleLine = value.replace(Regex("[\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]+"), " ")
-            return graphemes(singleLine).take(MAX_NAME_LENGTH).joinToString("")
+            val singleLine = if (containsLineBreak(value)) value.replace(LINE_BREAKS, " ") else value
+            return takeGraphemes(singleLine, MAX_NAME_LENGTH)
+        }
+
+        private fun containsLineBreak(value: String): Boolean {
+            for (i in 0 until value.length) {
+                when (value[i]) {
+                    '\r', '\n', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029' -> return true
+                }
+            }
+            return false
         }
 
         /**
@@ -149,50 +164,98 @@ data class SubscriptionDraft(
          * than quietly read as 12 and 123.
          */
         fun parsePrice(text: String, locale: Locale): Double? {
-            val symbols = DecimalFormatSymbols.getInstance(locale)
-            var body = text.trim()
-            if (body.isEmpty()) return null
+            val symbols = decimalSymbols(locale)
+            var start = 0
+            var end = text.length
+            while (start < end && text[start].isWhitespace()) start++
+            while (end > start && text[end - 1].isWhitespace()) end--
+            if (start >= end) return null
 
             var negative = false
-            if (body.first() == symbols.minusSign || body.first() == '-') {
+            val firstChar = text[start]
+            if (firstChar == symbols.minusSign || firstChar == '-') {
                 negative = true
-                body = body.drop(1)
-            } else if (body.first() == '+') {
-                body = body.drop(1)
+                start++
+            } else if (firstChar == '+') {
+                start++
+            }
+            if (start >= end) return null
+
+            val decimalSeparator = symbols.decimalSeparator
+            var decimalIndex = -1
+            for (i in start until end) {
+                if (text[i] == decimalSeparator) {
+                    if (decimalIndex >= 0) return null
+                    decimalIndex = i
+                }
             }
 
-            val parts = body.split(symbols.decimalSeparator)
-            if (parts.size > 2) return null
-            val whole = parts[0]
-            val fraction = parts.getOrElse(1) { "" }
-            if (parts.size == 2 && fraction.isEmpty()) return null
-            if (whole.isEmpty() && fraction.isEmpty()) return null
-            if (!fraction.all(Char::isDigit)) return null
+            val wholeStart = start
+            val wholeEnd = if (decimalIndex >= 0) decimalIndex else end
+            val fracStart = if (decimalIndex >= 0) decimalIndex + 1 else 0
+            val fracEnd = if (decimalIndex >= 0) end else 0
 
-            // Some locales group with a narrow or non-breaking space; accept
-            // either so a pasted "1 234,50" works whichever one was copied.
+            if (decimalIndex >= 0 && fracStart >= fracEnd) return null
+            if (wholeStart >= wholeEnd && fracStart >= fracEnd) return null
+            for (i in fracStart until fracEnd) {
+                if (!text[i].isDigit()) return null
+            }
+
             val grouping = symbols.groupingSeparator
-            val isGrouping = { c: Char -> c == grouping || (grouping.isSpaceLike() && c.isSpaceLike()) }
-            val wholeDigits = if (whole.any(isGrouping)) {
-                val groups = whole.split(*whole.filter(isGrouping).toSet().toCharArray())
-                val standard = groups.first().length in 1..3 && groups.drop(1).all { it.length == 3 }
-                // Indian numbering groups the last three digits, then pairs: 1,00,000 or 12,34,567.
-                val indian = locale.country.equals("IN", ignoreCase = true) &&
-                    groups.size >= 3 &&
-                    groups.first().length in 1..2 &&
-                    groups.last().length == 3 &&
-                    groups.drop(1).dropLast(1).all { it.length == 2 }
-                val wellFormed = standard || indian
-                if (!wellFormed || !groups.all { it.all(Char::isDigit) }) return null
-                groups.joinToString("")
+            val numberBuilder = StringBuilder((wholeEnd - wholeStart) + (fracEnd - fracStart) + 2)
+
+            if (wholeStart < wholeEnd) {
+                var groupCount = 0
+                var firstGroupLen = 0
+                var currentGroupLen = 0
+                var allTailThree = true
+                var allMiddleTwo = true
+
+                for (i in wholeStart until wholeEnd) {
+                    val c = text[i]
+                    if (c == grouping || (grouping.isSpaceLike() && c.isSpaceLike())) {
+                        if (currentGroupLen == 0) return null
+                        if (groupCount == 0) {
+                            firstGroupLen = currentGroupLen
+                        } else {
+                            if (currentGroupLen != 3) allTailThree = false
+                            if (currentGroupLen != 2) allMiddleTwo = false
+                        }
+                        groupCount++
+                        currentGroupLen = 0
+                    } else if (c.isDigit()) {
+                        currentGroupLen++
+                        numberBuilder.append(('0'.code + Character.digit(c, 10)).toChar())
+                    } else {
+                        return null
+                    }
+                }
+
+                if (groupCount > 0) {
+                    if (currentGroupLen != 3) return null
+                    val totalGroups = groupCount + 1
+                    val standard = firstGroupLen in 1..3 && allTailThree
+                    // Indian numbering groups the last three digits, then pairs: 1,00,000 or 12,34,567.
+                    val indian = locale.country.equals("IN", ignoreCase = true) &&
+                        totalGroups >= 3 &&
+                        firstGroupLen in 1..2 &&
+                        allMiddleTwo
+                    if (!standard && !indian) return null
+                }
             } else {
-                if (!whole.all(Char::isDigit)) return null
-                whole
+                numberBuilder.append('0')
             }
 
-            val digits = { s: String -> s.map { Character.digit(it, 10) }.joinToString("") }
-            val number = "${digits(wholeDigits).ifEmpty { "0" }}.${digits(fraction).ifEmpty { "0" }}"
-            val value = number.toBigDecimalOrNull()?.toDouble() ?: return null
+            numberBuilder.append('.')
+            if (fracStart < fracEnd) {
+                for (i in fracStart until fracEnd) {
+                    numberBuilder.append(('0'.code + Character.digit(text[i], 10)).toChar())
+                }
+            } else {
+                numberBuilder.append('0')
+            }
+
+            val value = numberBuilder.toString().toBigDecimalOrNull()?.toDouble() ?: return null
             if (!value.isFinite()) return null
             return if (negative) -value else value
         }
@@ -203,15 +266,25 @@ data class SubscriptionDraft(
          */
         fun isSingleEmoji(value: String): Boolean {
             if (graphemeCount(value) != 1) return false
-            val codePoints = value.codePoints().toArray()
-            val hasEmoji = codePoints.any(::isEmojiCodePoint)
-            // Digits and '#' are technically emoji bases, so one of these has
-            // to be present before plain text like "1" counts as an emoji.
-            val showsAsEmoji = codePoints.any {
-                isEmojiPresentationCodePoint(it) ||
-                    it == VARIATION_SELECTOR_16 || it == COMBINING_KEYCAP || it == ZERO_WIDTH_JOINER
+            var hasEmoji = false
+            var showsAsEmoji = false
+            var i = 0
+            while (i < value.length) {
+                val codePoint = Character.codePointAt(value, i)
+                if (!hasEmoji && isEmojiCodePoint(codePoint)) hasEmoji = true
+                // Digits and '#' are technically emoji bases, so one of these has
+                // to be present before plain text like "1" counts as an emoji.
+                if (!showsAsEmoji && (isEmojiPresentationCodePoint(codePoint) ||
+                        codePoint == VARIATION_SELECTOR_16 ||
+                        codePoint == COMBINING_KEYCAP ||
+                        codePoint == ZERO_WIDTH_JOINER)
+                ) {
+                    showsAsEmoji = true
+                }
+                if (hasEmoji && showsAsEmoji) return true
+                i += Character.charCount(codePoint)
             }
-            return hasEmoji && showsAsEmoji
+            return false
         }
 
         // Android only exposes Unicode's emoji data from Android 16 (API 36).
@@ -259,21 +332,40 @@ data class SubscriptionDraft(
 
         private fun Char.isSpaceLike() = this == ' ' || this == ' ' || this == ' '
 
-        private fun graphemeCount(text: String): Int = graphemes(text).size
+        private fun isPlainAscii(text: String): Boolean {
+            for (i in 0 until text.length) {
+                val c = text[i]
+                if (c.code >= 128 || c == '\r' || c == '\n') return false
+            }
+            return true
+        }
 
-        /** Splits text into the characters a person would count, not code units. */
-        private fun graphemes(text: String): List<String> {
+        private fun graphemeCount(text: String): Int {
+            if (text.isEmpty()) return 0
+            if (isPlainAscii(text)) return text.length
             val iterator = BreakIterator.getCharacterInstance()
             iterator.setText(text)
-            val result = mutableListOf<String>()
-            var start = iterator.first()
-            var end = iterator.next()
-            while (end != BreakIterator.DONE) {
-                result += text.substring(start, end)
-                start = end
-                end = iterator.next()
+            var count = 0
+            while (iterator.next() != BreakIterator.DONE) count++
+            return count
+        }
+
+        private fun takeGraphemes(text: String, maxCount: Int): String {
+            if (text.isEmpty() || maxCount <= 0) return ""
+            if (isPlainAscii(text)) {
+                return if (text.length <= maxCount) text else text.substring(0, maxCount)
             }
-            return result
+            val iterator = BreakIterator.getCharacterInstance()
+            iterator.setText(text)
+            var count = 0
+            var end = iterator.first()
+            while (count < maxCount) {
+                val next = iterator.next()
+                if (next == BreakIterator.DONE) return text
+                end = next
+                count++
+            }
+            return if (end >= text.length) text else text.substring(0, end)
         }
     }
 }

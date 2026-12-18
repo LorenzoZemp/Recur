@@ -6,6 +6,7 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Turns the subscriptions into one month of calendar cells and the payments
@@ -24,24 +25,23 @@ class CalendarBilling(
 
         // If two records ever share an ID the first is kept, even when it is
         // free, so the result doesn't depend on which one happens to be paid.
-        val seenIds = mutableSetOf<UUID>()
-        val payable = subscriptions
-            .filter { seenIds.add(it.id) }
-            .filter { it.price > 0 }
-
-        val paymentsByDay = mutableMapOf<LocalDate, MutableList<CalendarPayment>>()
-        for (subscription in payable) {
-            val dates = BillingSchedule.occurrences(
-                subscription.startDate, subscription.frequency, from = monthStart, untilExclusive = nextMonthStart,
+        val seenIds = HashSet<UUID>(subscriptions.size)
+        val paymentsByDay = HashMap<LocalDate, MutableList<CalendarPayment>>()
+        for (subscription in subscriptions) {
+            if (!seenIds.add(subscription.id) || subscription.price <= 0) continue
+            val indices = BillingSchedule.occurrenceIndices(
+                subscription.startDate,
+                subscription.frequency,
+                from = monthStart,
+                untilExclusive = nextMonthStart,
                 endDate = subscription.endDate,
-            )
-            for (date in dates) {
+            ) ?: continue
+            for (index in indices) {
+                val date = subscription.frequency.occurrence(subscription.startDate, index)
                 paymentsByDay.getOrPut(date) { mutableListOf() } += CalendarPayment(
                     subscriptionId = subscription.id,
                     date = date,
-                    paymentNumber = BillingSchedule.occurrenceCountThrough(
-                        subscription.startDate, subscription.frequency, date,
-                    ),
+                    paymentNumber = index + 1,
                     name = subscription.name,
                     emoji = subscription.emoji,
                     amount = subscription.price,
@@ -49,35 +49,60 @@ class CalendarBilling(
                 )
             }
         }
+
         val paymentOrder = Comparator<CalendarPayment> { a, b -> names.compareInsensitive(a.name, b.name) }
             .thenComparing { a, b -> compareIds(a.subscriptionId, b.subscriptionId) }
 
         // The grid starts on the first day of the week that contains the 1st
         // and always ends on a full week, so every row has seven cells.
+        val monthLength = month.lengthOfMonth()
         val leadingDays = (monthStart.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
-        val cellCount = ((leadingDays + month.lengthOfMonth() + 6) / 7) * 7
+        val cellCount = ((leadingDays + monthLength + 6) / 7) * 7
         val gridStart = monthStart.minusDays(leadingDays.toLong())
 
-        val days = (0 until cellCount).map { offset ->
+        var totalPaymentCount = 0
+        var totalAmount = 0.0
+        val days = List(cellCount) { offset ->
             val date = gridStart.plusDays(offset.toLong())
-            val isInMonth = YearMonth.from(date) == month
-            CalendarDay(
+            val isInMonth = offset in leadingDays until (leadingDays + monthLength)
+            val dayPayments = if (isInMonth) {
+                paymentsByDay[date]?.also { list ->
+                    if (list.size > 1) list.sortWith(paymentOrder)
+                }.orEmpty()
+            } else {
+                emptyList()
+            }
+            val day = CalendarDay(
                 date = date,
                 isInDisplayedMonth = isInMonth,
                 isToday = date == today,
-                payments = if (isInMonth) paymentsByDay[date]?.sortedWith(paymentOrder).orEmpty() else emptyList(),
+                payments = dayPayments,
             )
+            totalPaymentCount += day.paymentCount
+            totalAmount += day.total
+            day
         }
 
         return CalendarMonthSnapshot(
             month = month,
-            weekdaySymbols = (0 until 7).map {
-                firstDayOfWeek.plus(it.toLong()).getDisplayName(TextStyle.NARROW_STANDALONE, locale)
-            },
+            weekdaySymbols = weekdaySymbolsFor(firstDayOfWeek, locale),
             days = days,
-            paymentCount = days.sumOf { it.paymentCount },
-            total = days.sumOf { it.total },
+            paymentCount = totalPaymentCount,
+            total = totalAmount,
         )
+    }
+
+    private companion object {
+        private data class WeekdayKey(val firstDayOfWeek: DayOfWeek, val locale: Locale)
+
+        private val weekdayCache = ConcurrentHashMap<WeekdayKey, List<String>>()
+
+        fun weekdaySymbolsFor(firstDayOfWeek: DayOfWeek, locale: Locale): List<String> =
+            weekdayCache.computeIfAbsent(WeekdayKey(firstDayOfWeek, locale)) { key ->
+                List(7) { offset ->
+                    key.firstDayOfWeek.plus(offset.toLong()).getDisplayName(TextStyle.NARROW_STANDALONE, key.locale)
+                }
+            }
     }
 }
 
@@ -92,8 +117,7 @@ data class CalendarMonthSnapshot(
     val total: Double,
 ) {
     /** Days of this month with at least one payment, in date order. */
-    val paymentDays: List<CalendarDay>
-        get() = days.filter { it.isInDisplayedMonth && it.paymentCount > 0 }
+    val paymentDays: List<CalendarDay> = days.filter { it.isInDisplayedMonth && it.paymentCount > 0 }
 }
 
 /** One cell in the month grid. */
@@ -105,7 +129,7 @@ data class CalendarDay(
 ) {
     val dayNumber: Int get() = date.dayOfMonth
     val paymentCount: Int get() = payments.size
-    val total: Double get() = payments.sumOf { it.amount }
+    val total: Double = if (payments.isEmpty()) 0.0 else payments.sumOf { it.amount }
 }
 
 /** One payment on one day. */

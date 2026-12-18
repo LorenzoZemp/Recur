@@ -2,6 +2,8 @@ package com.lorenzozemp.recur.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -47,23 +49,40 @@ class PaymentsWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val source = loadWidgetSource(context)
+        val pictureCache = TextPictureCache(context)
         provideContent {
             val data = source()
-            RecurWidgetTheme(context, data.preferences) { Content(context, data) }
+            CompositionLocalProvider(LocalTextPictureCache provides pictureCache) {
+                RecurWidgetTheme(context, data.preferences) { Content(context, data) }
+            }
         }
     }
 
     /** The picture shown in the widget picker, drawn from sample data. */
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         val data = previewWidgetSource(context)
-        provideContent { RecurWidgetTheme(context, data.preferences) { Content(context, data) } }
+        val pictureCache = TextPictureCache(context)
+        provideContent {
+            CompositionLocalProvider(LocalTextPictureCache provides pictureCache) {
+                RecurWidgetTheme(context, data.preferences) { Content(context, data) }
+            }
+        }
+    }
+
+    override fun onCompositionError(
+        context: Context,
+        glanceId: GlanceId,
+        appWidgetId: Int,
+        throwable: Throwable,
+    ) {
+        showWidgetErrorFallback(context, appWidgetId)
     }
 
     @Composable
     private fun Content(context: Context, data: WidgetSource) {
         val colors = LocalWidgetColors.current
         val size = LocalSize.current
-        val summary = data.summary()
+        val summary = remember(data) { data.summary() }
         val inner = (size.width - Padding * 2).coerceAtLeast(1.dp)
         // The list needs room for a name beside the total, or it isn't worth showing.
         val showsList = size.width >= ListBreakpoint && summary.hasSubscriptions
@@ -108,6 +127,7 @@ class PaymentsWidget : GlanceAppWidget() {
                 val amount = amountPicture(
                     context, data.money, summary.total, width,
                     largest = largestAmount, smallestWithCents = largestAmount * 0.72f,
+                    cache = LocalTextPictureCache.current,
                 )
                 Picture(amount, colors.ink)
                 Spacer(GlanceModifier.height(GroupGap))
@@ -131,7 +151,7 @@ class PaymentsWidget : GlanceAppWidget() {
             } else {
                 LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
                     // The same subscription can appear on several dates, so the id mixes both.
-                    items(payments, itemId = { (it.subscriptionId.toString() + it.date).hashCode().toLong() }) { payment ->
+                    items(payments, itemId = { ((it.subscriptionId.mostSignificantBits xor it.date.toEpochDay()) and Long.MAX_VALUE) }) { payment ->
                         PaymentRow(context, data, payment, width)
                     }
                 }
@@ -142,7 +162,7 @@ class PaymentsWidget : GlanceAppWidget() {
     @Composable
     private fun PaymentRow(context: Context, data: WidgetSource, payment: WidgetPayment, width: Dp) {
         val colors = LocalWidgetColors.current
-        val price = textPicture(context, data.money.format(payment.amount), 13f, Cut.Emphasis)
+        val price = textPicture(context, data.money.format(payment.amount), 13f, Cut.Emphasis, cache = LocalTextPictureCache.current)
         // The price is never cut short; a long name gives way to it.
         val nameWidth = (width - EmojiColumn - RowGap * 2 - price.width).coerceAtLeast(1.dp)
         Row(

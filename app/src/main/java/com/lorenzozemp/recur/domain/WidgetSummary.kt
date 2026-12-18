@@ -21,38 +21,71 @@ class WidgetSummaryBuilder(
      */
     fun summary(subscriptions: List<Subscription>, upcomingLimit: Int = 3): WidgetSummary {
         val nextMonthStart = YearMonth.from(today).plusMonths(1).atDay(1)
-        val seenIds = mutableSetOf<UUID>()
+        val seenIds = HashSet<UUID>(subscriptions.size)
         var total = 0.0
         var paymentCount = 0
-        val payments = mutableListOf<WidgetPayment>()
+        val limit = upcomingLimit.coerceAtLeast(0)
+        val order = Comparator<WidgetPayment> { a, b ->
+            val dateCmp = a.date.compareTo(b.date)
+            if (dateCmp != 0) return@Comparator dateCmp
+            val nameCmp = names.compareInsensitive(a.name, b.name)
+            if (nameCmp != 0) return@Comparator nameCmp
+            compareIds(a.subscriptionId, b.subscriptionId)
+        }
+        // Max-heap keeps only the top `limit` soonest payments without materializing or sorting N*limit items.
+        val topHeap = if (limit > 0) java.util.PriorityQueue(limit + 1, order.reversed()) else null
 
         for (subscription in subscriptions) {
             if (subscription.price <= 0 || !seenIds.add(subscription.id)) continue
-            // The total stops at the end of this month...
-            val count = BillingSchedule.occurrenceCount(
-                subscription.startDate, subscription.frequency, from = today, untilExclusive = nextMonthStart,
+            // One schedule lookup computes both the remaining-month count and the upcoming list.
+            BillingSchedule.widgetSummaryForSubscription(
+                startDate = subscription.startDate,
+                frequency = subscription.frequency,
+                today = today,
+                nextMonthStart = nextMonthStart,
                 endDate = subscription.endDate,
-            )
-            total += count * subscription.price
-            paymentCount += count
-            // ...but the upcoming list carries on into next month, so the
-            // widget still has something to show once this month is paid.
-            payments += BillingSchedule.upcomingOccurrences(
-                subscription.startDate, subscription.frequency, onOrAfter = today, limit = upcomingLimit,
-                endDate = subscription.endDate,
-            ).map { date ->
-                WidgetPayment(subscription.id, subscription.name, subscription.emoji, subscription.price, date)
+                upcomingLimit = limit,
+            ) { remainingCount, firstUpcomingIndex, upcomingCount ->
+                total += remainingCount * subscription.price
+                paymentCount += remainingCount
+                if (topHeap == null || upcomingCount <= 0) return@widgetSummaryForSubscription
+                for (i in 0 until upcomingCount) {
+                    val date = subscription.frequency.occurrence(subscription.startDate, firstUpcomingIndex + i)
+                    val worst = if (topHeap.size >= limit) topHeap.peek() else null
+                    if (worst != null) {
+                        val dateCmp = date.compareTo(worst.date)
+                        if (dateCmp > 0) break
+                        if (dateCmp == 0) {
+                            val nameCmp = names.compareInsensitive(subscription.name, worst.name)
+                            if (nameCmp > 0 || (nameCmp == 0 && compareIds(subscription.id, worst.subscriptionId) >= 0)) {
+                                break
+                            }
+                        }
+                    }
+                    val candidate = WidgetPayment(subscription.id, subscription.name, subscription.emoji, subscription.price, date)
+                    if (topHeap.size < limit) {
+                        topHeap.add(candidate)
+                    } else {
+                        topHeap.poll()
+                        topHeap.add(candidate)
+                    }
+                }
             }
         }
 
-        val order = compareBy<WidgetPayment> { it.date }
-            .thenComparing { a, b -> names.compareInsensitive(a.name, b.name) }
-            .thenComparing { a, b -> compareIds(a.subscriptionId, b.subscriptionId) }
+        val upcoming = if (topHeap == null || topHeap.isEmpty()) {
+            emptyList()
+        } else {
+            val list = ArrayList<WidgetPayment>(topHeap.size)
+            while (topHeap.isNotEmpty()) list += topHeap.poll()!!
+            list.reverse()
+            list
+        }
 
         return WidgetSummary(
             total = total,
             paymentCount = paymentCount,
-            upcoming = payments.sortedWith(order).take(upcomingLimit.coerceAtLeast(0)),
+            upcoming = upcoming,
             hasSubscriptions = subscriptions.isNotEmpty(),
         )
     }

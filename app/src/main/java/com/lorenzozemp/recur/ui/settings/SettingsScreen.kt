@@ -50,6 +50,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -88,6 +89,8 @@ import com.lorenzozemp.recur.ui.paper.SegmentPosition
 import com.lorenzozemp.recur.ui.paper.SegmentRow
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /** Everything Settings can ask the view model to do. */
@@ -290,13 +293,36 @@ fun SettingsScreen(
     }
 }
 
+private data class CurrencyRowModel(
+    val code: String,
+    val symbol: String,
+    val name: String,
+)
+
 /**
  * "Auto" first, then every currency Recur offers by name. Tapping one
  * applies it straight away and leaves the sheet open.
  */
 @Composable
 private fun CurrencyPickerContent(locale: Locale, selectedCode: String?, onPick: (String?) -> Unit) {
-    val currencies = remember(locale) { CurrencyChoices.sortedByName(locale) }
+    val autoName = stringResource(R.string.currency_auto)
+    val autoModel = remember(locale, autoName) {
+        val regional = MoneyFormatter.currencyFor(locale)
+        CurrencyRowModel(
+            code = regional.currencyCode,
+            symbol = CurrencyChoices.symbol(regional, locale),
+            name = autoName,
+        )
+    }
+    val currencies = remember(locale) {
+        CurrencyChoices.sortedByName(locale).map { currency ->
+            CurrencyRowModel(
+                code = currency.currencyCode,
+                symbol = CurrencyChoices.symbol(currency, locale),
+                name = currency.getDisplayName(locale),
+            )
+        }
+    }
     val title = stringResource(R.string.settings_currency)
     // The list scrolls behind the gesture bar; this lets the last row clear it.
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -304,24 +330,23 @@ private fun CurrencyPickerContent(locale: Locale, selectedCode: String?, onPick:
         modifier = Modifier.fillMaxWidth().semantics { paneTitle = title },
         contentPadding = PaddingValues(bottom = navigationBar + RecurDimens.space5),
     ) {
-        item(key = "auto") {
-            val regional = MoneyFormatter.currencyFor(locale)
+        item(key = "auto", contentType = "currency") {
             CurrencyRow(
-                symbol = CurrencyChoices.symbol(regional, locale),
-                name = stringResource(R.string.currency_auto),
+                symbol = autoModel.symbol,
+                name = autoModel.name,
                 // Shows what Auto currently means on this phone.
-                code = regional.currencyCode,
+                code = autoModel.code,
                 isSelected = selectedCode == null,
                 onClick = { onPick(null) },
             )
         }
-        items(currencies, key = { it.currencyCode }) { currency ->
+        items(currencies, key = { it.code }, contentType = { "currency" }) { model ->
             CurrencyRow(
-                symbol = CurrencyChoices.symbol(currency, locale),
-                name = currency.getDisplayName(locale),
-                code = currency.currencyCode,
-                isSelected = currency.currencyCode == selectedCode,
-                onClick = { onPick(currency.currencyCode) },
+                symbol = model.symbol,
+                name = model.name,
+                code = model.code,
+                isSelected = model.code == selectedCode,
+                onClick = { onPick(model.code) },
             )
         }
     }
@@ -417,7 +442,8 @@ private fun <T> ChoiceRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clipSegment()
+            .clip(SeamShape)
+            .background(colors.surfaceContainerLow)
             .padding(horizontal = RecurDimens.space5, vertical = RecurDimens.space4),
         verticalArrangement = Arrangement.spacedBy(RecurDimens.space3),
     ) {
@@ -457,18 +483,24 @@ private fun <T> ChoiceRow(
     }
 }
 
-/** The middle-segment background, for a row whose content is laid out by hand. */
-@Composable
-private fun Modifier.clipSegment(): Modifier = this
-    .clip(RoundedCornerShape(RecurDimens.radiusSeam))
-    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+/** The middle-segment shape, for a row whose content is laid out by hand. */
+private val SeamShape = RoundedCornerShape(RecurDimens.radiusSeam)
+
+@Volatile
+private var cachedAppVersion: String? = null
 
 @Composable
 private fun appVersion(): String {
+    cachedAppVersion?.let { return it }
     val context = LocalContext.current
-    return remember(context) {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    val version by produceState(initialValue = "", context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+            }.getOrDefault("").also { cachedAppVersion = it }
+        }
     }
+    return version
 }
 
 /** Shown after a refusal Android won't ask about again, since only system settings can undo it. */

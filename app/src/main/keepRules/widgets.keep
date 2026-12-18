@@ -13,4 +13,3 @@
 # name. If the shrinker renames the classes, an app update can leave a placed
 # calendar drawn by the payments widget's code. Keeping the names stops that.
 -keepnames class * extends androidx.glance.appwidget.GlanceAppWidget
--keepnames class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver

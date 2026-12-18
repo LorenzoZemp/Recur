@@ -1,9 +1,9 @@
 package com.lorenzozemp.recur.ui.calendar
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -24,27 +24,32 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
@@ -64,10 +69,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lorenzozemp.recur.R
-import com.lorenzozemp.recur.domain.CalendarDay
 import com.lorenzozemp.recur.domain.CalendarMonthSnapshot
 import com.lorenzozemp.recur.ui.CalendarUiState
 import com.lorenzozemp.recur.ui.DateFormats
@@ -79,6 +84,17 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+private val SelectedDayShape = RoundedCornerShape(RecurDimens.radiusCell)
+private val YearHeaderStyle = RecurType.titleLargeEmphasized.copy(fontWeight = FontWeight.Normal)
+private val DayNumberStyle = RecurType.bodyLargeTabular.copy(fontWeight = FontWeight.Normal, lineHeight = 20.sp)
+private val DayNumberSelectedStyle = RecurType.bodyLargeTabular.copy(fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
+private val DayBadgeStyle = RecurType.labelMediumEmphasized.copy(fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold)
+private val AmountAutoSize = TextAutoSize.StepBased(
+    minFontSize = 12.sp,
+    maxFontSize = RecurType.headlineSmallEmphasized.fontSize,
+    stepSize = 1.sp,
+)
 
 /**
  * The month card. It has two states and can rest anywhere between them while
@@ -111,7 +127,7 @@ fun CalendarCard(
 
     val progress = remember { Animatable(if (calendar.isMinimized) 1f else 0f) }
     // How far the card's bottom edge travels between the two states, in pixels.
-    var travel by remember { mutableFloatStateOf(1f) }
+    val travel = remember { FloatArray(1) { 1f } }
 
     // Follow the saved state when it changes from outside a drag: the handle
     // being tapped, a TalkBack action, or the state being restored.
@@ -124,7 +140,7 @@ fun CalendarCard(
 
     fun settle(velocityPxPerSecond: Float) {
         // Dragging up (negative velocity) heads toward minimised.
-        val flick = -velocityPxPerSecond / travel
+        val flick = -velocityPxPerSecond / travel[0]
         val target = when {
             abs(velocityPxPerSecond) > 600f -> if (flick > 0) 1f else 0f
             else -> if (progress.value >= 0.5f) 1f else 0f
@@ -151,7 +167,7 @@ fun CalendarCard(
 
         BlendedBody(
             progress = { progress.value },
-            onTravelMeasured = { travel = it.coerceAtLeast(1f) },
+            onTravelMeasured = { travel[0] = it.coerceAtLeast(1f) },
             expanded = {
                 ExpandedBody(
                     snapshot = snapshot,
@@ -182,7 +198,7 @@ fun CalendarCard(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { delta ->
                         // No animation here: the card sits exactly under the finger.
-                        scope.launch { progress.snapTo((progress.value - delta / travel).coerceIn(-0.04f, 1.04f)) }
+                        scope.launch { progress.snapTo((progress.value - delta / travel[0]).coerceIn(-0.04f, 1.04f)) }
                     },
                     onDragStopped = { velocity -> settle(velocity) },
                 ),
@@ -248,7 +264,7 @@ private fun MonthHeader(
             Text(dates.monthName(snapshot.month), style = RecurType.titleLargeEmphasized, modifier = Modifier.alignByBaseline())
             Text(
                 snapshot.month.year.toString(),
-                style = RecurType.titleLargeEmphasized.copy(fontWeight = FontWeight.Normal),
+                style = YearHeaderStyle,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.alignByBaseline(),
             )
@@ -262,6 +278,7 @@ private fun MonthHeader(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ExpandedBody(
     snapshot: CalendarMonthSnapshot,
@@ -271,24 +288,53 @@ private fun ExpandedBody(
     isActive: Boolean,
     onSelectDate: (LocalDate) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val faintTextColor = LocalRecurExtraColors.current.textFaint
+    val fastSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val currentIsActive by rememberUpdatedState(isActive)
+    val currentOnSelectDate by rememberUpdatedState(onSelectDate)
+    val currentSelectedDate by rememberUpdatedState(selectedDate)
+    val handleSelectDate = remember(haptics) {
+        { date: LocalDate ->
+            if (currentIsActive) {
+                if (date != currentSelectedDate) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+                currentOnSelectDate(date)
+            }
+        }
+    }
+
     Column(modifier = if (isActive) Modifier else Modifier.clearAndSetSemantics { }) {
         WeekdayHeader(snapshot.weekdaySymbols)
-        for (week in snapshot.days.chunked(7)) {
+        val days = snapshot.days
+        for (weekStart in days.indices step 7) {
             Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                for (day in week) {
+                val weekEnd = minOf(weekStart + 7, days.size)
+                for (i in weekStart until weekEnd) {
+                    val day = days[i]
                     DayCell(
-                        day = day,
+                        date = day.date,
+                        dayNumber = day.dayNumber,
+                        isInMonth = day.isInDisplayedMonth,
+                        isToday = day.isToday,
+                        paymentCount = day.paymentCount,
                         isSelected = day.isInDisplayedMonth && day.date == selectedDate,
                         dates = dates,
-                        enabled = isActive,
-                        onSelect = { onSelectDate(day.date) },
+                        primaryColor = colors.primary,
+                        onPrimaryColor = colors.onPrimary,
+                        onSurfaceColor = colors.onSurface,
+                        faintTextColor = faintTextColor,
+                        fastSpatialSpec = fastSpatialSpec,
+                        onSelectDate = handleSelectDate,
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
         HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
+            color = colors.outlineVariant,
             modifier = Modifier.padding(horizontal = RecurDimens.space4).padding(top = RecurDimens.space3),
         )
         MonthTotals(
@@ -317,38 +363,62 @@ private fun WeekdayHeader(symbols: List<String>, modifier: Modifier = Modifier) 
 }
 
 /** One day: its number, and up to three dots for its payments (a count beyond that). */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DayCell(
-    day: CalendarDay,
+    date: LocalDate,
+    dayNumber: Int,
+    isInMonth: Boolean,
+    isToday: Boolean,
+    paymentCount: Int,
     isSelected: Boolean,
     dates: DateFormats,
-    enabled: Boolean,
-    onSelect: () -> Unit,
+    primaryColor: Color,
+    onPrimaryColor: Color,
+    onSurfaceColor: Color,
+    faintTextColor: Color,
+    fastSpatialSpec: FiniteAnimationSpec<Dp>,
+    onSelectDate: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
     // Selecting morphs the shape from a circle to a rounded square.
-    val corner by animateDpAsState(
-        targetValue = if (isSelected) RecurDimens.radiusCell else 24.dp,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "day corner",
-    )
-    val shape = RoundedCornerShape(corner)
-    val contentColor = when {
-        !day.isInDisplayedMonth -> LocalRecurExtraColors.current.textFaint
-        isSelected -> colors.onPrimary
-        else -> colors.onSurface
-    }
-    val markColor = if (isSelected) colors.onPrimary else colors.primary
-
-    val date = dates.weekdayFull(day.date)
-    val label = if (day.isToday) stringResource(R.string.calendar_today_label, date) else date
-    val payments = if (day.paymentCount > 0) {
-        pluralStringResource(R.plurals.payment_count, day.paymentCount, day.paymentCount)
+    val cornerState = if (isInMonth) {
+        animateDpAsState(
+            targetValue = if (isSelected) RecurDimens.radiusCell else 24.dp,
+            animationSpec = fastSpatialSpec,
+            label = "day corner",
+        )
     } else {
-        stringResource(R.string.calendar_no_scheduled_payments)
+        null
+    }
+    val contentColor = when {
+        !isInMonth -> faintTextColor
+        isSelected -> onPrimaryColor
+        else -> onSurfaceColor
+    }
+    val markColor = if (isSelected) onPrimaryColor else primaryColor
+
+    val interactionAndSemantics = if (isInMonth) {
+        val weekdayFull = remember(date, dates) { dates.weekdayFull(date) }
+        val label = if (isToday) stringResource(R.string.calendar_today_label, weekdayFull) else weekdayFull
+        val payments = if (paymentCount > 0) {
+            pluralStringResource(R.plurals.payment_count, paymentCount, paymentCount)
+        } else {
+            stringResource(R.string.calendar_no_scheduled_payments)
+        }
+        Modifier
+            .clip(if (isSelected) SelectedDayShape else CircleShape)
+            .selectable(selected = isSelected, role = Role.Button) { onSelectDate(date) }
+            .clearAndSetSemantics {
+                contentDescription = label
+                stateDescription = payments
+                // Announced as "selected", so the choice isn't shown by colour alone.
+                selected = isSelected
+                role = Role.Button
+                onClick { onSelectDate(date); true }
+            }
+    } else {
+        // Days from neighbouring months are shown for context only.
+        Modifier.clearAndSetSemantics { }
     }
 
     Box(
@@ -361,51 +431,52 @@ private fun DayCell(
                 .fillMaxWidth()
                 .widthIn(max = RecurDimens.calendarCell)
                 .height(RecurDimens.calendarCell)
-                .clip(shape)
-                .background(if (isSelected) colors.primary else Color.Transparent)
-                // Today is marked by a ring as well as by the selection, never by colour alone.
-                .then(if (day.isToday && !isSelected) Modifier.border(2.dp, colors.primary, shape) else Modifier)
                 .then(
-                    // Days from neighbouring months are shown for context only.
-                    if (day.isInDisplayedMonth) {
-                        Modifier
-                            .selectable(selected = isSelected, enabled = enabled, role = Role.Button) {
-                                if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                onSelect()
+                    if (cornerState != null) {
+                        Modifier.drawBehind {
+                            val r = cornerState.value.toPx()
+                            if (isSelected) {
+                                drawRoundRect(
+                                    color = primaryColor,
+                                    cornerRadius = CornerRadius(r, r),
+                                )
+                            } else if (isToday) {
+                                // Today is marked by a ring as well as by the selection, never by colour alone.
+                                val stroke = 2.dp.toPx()
+                                val half = stroke / 2f
+                                val innerRadius = (r - half).coerceAtLeast(0f)
+                                drawRoundRect(
+                                    color = primaryColor,
+                                    topLeft = Offset(half, half),
+                                    size = Size(size.width - stroke, size.height - stroke),
+                                    cornerRadius = CornerRadius(innerRadius, innerRadius),
+                                    style = Stroke(width = stroke),
+                                )
                             }
-                            .clearAndSetSemantics {
-                                contentDescription = label
-                                stateDescription = payments
-                                // Announced as "selected", so the choice isn't shown by colour alone.
-                                selected = isSelected
-                                role = Role.Button
-                                onClick { onSelect(); true }
-                            }
+                        }
                     } else {
-                        Modifier.clearAndSetSemantics { }
+                        Modifier
                     }
-                ),
+                )
+                .then(interactionAndSemantics),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                day.dayNumber.toString(),
-                style = RecurType.bodyLargeTabular.copy(
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    lineHeight = 20.sp,
-                ),
+                dayNumber.toString(),
+                style = if (isSelected) DayNumberSelectedStyle else DayNumberStyle,
                 color = contentColor,
             )
             Box(Modifier.height(8.dp), contentAlignment = Alignment.Center) {
                 when {
-                    day.paymentCount in 1..3 -> Row(horizontalArrangement = Arrangement.spacedBy(RecurDimens.space1)) {
-                        repeat(day.paymentCount) {
+                    paymentCount in 1..3 -> Row(horizontalArrangement = Arrangement.spacedBy(RecurDimens.space1)) {
+                        repeat(paymentCount) {
                             Box(Modifier.size(RecurDimens.paymentDot).background(markColor, CircleShape))
                         }
                     }
-                    day.paymentCount > 3 -> Text(
-                        day.paymentCount.toString(),
-                        style = RecurType.labelMediumEmphasized.copy(fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold),
+                    paymentCount > 3 -> Text(
+                        paymentCount.toString(),
+                        style = DayBadgeStyle,
                         color = markColor,
                     )
                 }
@@ -424,14 +495,23 @@ private fun MinimizedBody(
     onExpand: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val paymentDays = snapshot.paymentDays
     val overview = stringResource(R.string.calendar_overview)
     val expandLabel = stringResource(R.string.calendar_expand)
-    val spokenDays = if (paymentDays.isEmpty()) {
-        stringResource(R.string.calendar_no_payments_month)
-    } else {
-        stringResource(R.string.calendar_payments_on, paymentDays.joinToString(", ") { dates.dayMonthWide(it.date) })
+    val noPaymentsText = stringResource(R.string.calendar_no_payments_month)
+    val paymentDatesText = remember(snapshot, dates) {
+        val paymentDays = snapshot.paymentDays
+        if (paymentDays.isEmpty()) null
+        else paymentDays.joinToString(", ") { dates.dayMonthWide(it.date) }
     }
+    val spokenDays = if (paymentDatesText == null) {
+        noPaymentsText
+    } else {
+        stringResource(R.string.calendar_payments_on, paymentDatesText)
+    }
+    val days = snapshot.days
+    val weekCount = (days.size + 6) / 7
+    val primaryColor = colors.primary
+    val outlineVariantColor = colors.outlineVariant
 
     Row(
         modifier = Modifier
@@ -446,7 +526,7 @@ private fun MinimizedBody(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(RecurDimens.radiusCell))
+                .clip(SelectedDayShape)
                 .clickable(
                     enabled = isActive,
                     interactionSource = remember { MutableInteractionSource() },
@@ -462,30 +542,46 @@ private fun MinimizedBody(
                 },
         ) {
             WeekdayHeader(snapshot.weekdaySymbols)
-            for (week in snapshot.days.chunked(7)) {
-                Row(Modifier.fillMaxWidth()) {
-                    for (day in week) MiniDay(day, Modifier.weight(1f))
-                }
-            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(22.dp * weekCount)
+                    .drawWithCache {
+                        val cellHeight = 22.dp.toPx()
+                        val ringStrokeWidth = 1.5.dp.toPx()
+                        val todayRingStroke = Stroke(width = ringStrokeWidth)
+                        val todayRingRadius = (16.dp.toPx() - ringStrokeWidth) / 2f
+                        val paymentDotRadius = 4.dp.toPx()
+                        val plainDotRadius = 2.5.dp.toPx()
+                        onDrawBehind {
+                            val cellWidth = size.width / 7f
+                            for (index in days.indices) {
+                                val day = days[index]
+                                if (!day.isInDisplayedMonth) continue
+                                val row = index / 7
+                                val col = index % 7
+                                val center = Offset((col + 0.5f) * cellWidth, (row + 0.5f) * cellHeight)
+                                if (day.isToday) {
+                                    drawCircle(
+                                        color = primaryColor,
+                                        radius = todayRingRadius,
+                                        center = center,
+                                        style = todayRingStroke,
+                                    )
+                                }
+                                val hasPayments = day.paymentCount > 0
+                                drawCircle(
+                                    color = if (hasPayments) primaryColor else outlineVariantColor,
+                                    radius = if (hasPayments) paymentDotRadius else plainDotRadius,
+                                    center = center,
+                                )
+                            }
+                        }
+                    },
+            )
         }
-        VerticalDivider(color = colors.outlineVariant, modifier = Modifier.fillMaxHeight().padding(vertical = RecurDimens.space3))
+        VerticalDivider(color = outlineVariantColor, modifier = Modifier.fillMaxHeight().padding(vertical = RecurDimens.space3))
         MonthTotals(snapshot, monthTotal, sideBySide = false, modifier = Modifier.weight(1f))
-    }
-}
-
-/** A dot standing in for a day. Payment days are larger and olive; today gets a ring. */
-@Composable
-private fun MiniDay(day: CalendarDay, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Box(modifier.height(22.dp), contentAlignment = Alignment.Center) {
-        if (!day.isInDisplayedMonth) return@Box
-        val hasPayments = day.paymentCount > 0
-        if (day.isToday) Box(Modifier.size(16.dp).border(1.5.dp, colors.primary, CircleShape))
-        Box(
-            Modifier
-                .size(if (hasPayments) 8.dp else 5.dp)
-                .background(if (hasPayments) colors.primary else colors.outlineVariant, CircleShape)
-        )
     }
 }
 
@@ -523,13 +619,12 @@ private fun Total(label: String, value: String, alignment: Alignment.Horizontal,
         if (isAmount) {
             // An amount must never break in the middle of its digits. A long one,
             // such as a month of rupiah, gets smaller until it fits on one line.
-            val style = RecurType.headlineSmallEmphasized
             Text(
                 value,
-                style = style,
+                style = RecurType.headlineSmallEmphasized,
                 maxLines = 1,
                 softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
+                autoSize = AmountAutoSize,
             )
         } else {
             // Two lines allowed: at large text sizes "9 payments" wraps rather than losing its noun.

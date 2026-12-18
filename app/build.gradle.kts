@@ -16,7 +16,21 @@ android {
         targetSdk = 37
         versionCode = 5
         versionName = "1.0.0"
+    }
 
+    androidResources {
+        localeFilters += listOf("en")
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "META-INF/**/LICENSE.txt",
+                "META-INF/*.version",
+                "DebugProbesKt.bin",
+            )
+        }
     }
 
     buildTypes {
@@ -63,6 +77,7 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.android.billing.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    implementation("androidx.work:work-runtime-ktx:2.7.1")
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

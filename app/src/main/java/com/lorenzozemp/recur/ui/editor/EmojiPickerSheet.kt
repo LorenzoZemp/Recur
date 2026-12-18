@@ -1,5 +1,6 @@
 package com.lorenzozemp.recur.ui.editor
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,6 +29,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +69,12 @@ private const val PICKER_COLUMNS = 6
 /** The circle behind the selected emoji; a little larger than the 48dp touch target. */
 private val SelectedCircle = 52.dp
 
+/** Where each category's heading sits in the grid: a heading, then its emoji, and so on. */
+private val HeadingIndex: List<Int> = run {
+    var next = 0
+    EmojiCategory.entries.map { category -> next.also { next += 1 + category.options.size } }
+}
+
 /**
  * Every emoji in one list, grouped under category headings. Tapping one
  * calls [onPick] straight away; the chips along the top jump to a category.
@@ -83,12 +92,6 @@ fun EmojiPickerContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    val sections = remember { EmojiCategory.entries.map { it to it.options } }
-    // Where each category's heading sits in the grid: a heading, then its emoji, and so on.
-    val headingIndex = remember(sections) {
-        var next = 0
-        sections.map { (_, options) -> next.also { next += 1 + options.size } }
-    }
     // Always opens at the first category, Entertainment, with its chip chosen.
     val grid = rememberLazyGridState()
     val chips = rememberLazyListState()
@@ -100,14 +103,23 @@ fun EmojiPickerContent(
     }
     val current by remember {
         derivedStateOf {
-            tapped ?: if (!grid.canScrollForward) sections.lastIndex
-            else headingIndex.indexOfLast { it <= grid.firstVisibleItemIndex }.coerceAtLeast(0)
+            tapped ?: if (!grid.canScrollForward) EmojiCategory.entries.lastIndex
+            else HeadingIndex.indexOfLast { it <= grid.firstVisibleItemIndex }.coerceAtLeast(0)
         }
     }
     // Keep the chosen chip on screen as the list moves through categories.
     LaunchedEffect(current) { chips.animateScrollToItem(current) }
 
     val chipGlass = GlassDefaults.style(tint = GlassDefaults.raisedTint(), opaque = true)
+    val chipShape = FilterChipDefaults.shape
+    val unselectedBorder = glassBorder(chipGlass.hairlineColor)
+    val chipColors = FilterChipDefaults.filterChipColors(
+        containerColor = chipGlass.tint,
+        selectedContainerColor = colors.secondaryContainer,
+        selectedLabelColor = colors.onSecondaryContainer,
+        selectedLeadingIconColor = colors.onSecondaryContainer,
+        labelColor = colors.onSurfaceVariant,
+    )
     val title = stringResource(R.string.emoji_picker_title)
     Column(modifier = modifier.fillMaxWidth().semantics { paneTitle = title }) {
         LazyRow(
@@ -115,48 +127,37 @@ fun EmojiPickerContent(
             contentPadding = PaddingValues(horizontal = RecurDimens.space6, vertical = RecurDimens.space3),
             horizontalArrangement = Arrangement.spacedBy(RecurDimens.space3),
         ) {
-            itemsIndexed(sections, key = { _, section -> section.first.name }) { index, (category, _) ->
-                val isSelected = index == current
-                // Glass chips: there's nothing moving behind them in the sheet, so the tint
-                // is solid, lifted off the sheet by the lit hairline and a soft shadow. The
-                // chosen chip is solid secondary container and casts the same shadow.
-                val chipShape = FilterChipDefaults.shape
-                FilterChip(
-                    modifier = Modifier.glassShadow(chipShape),
-                    shape = chipShape,
-                    border = if (isSelected) null else glassBorder(chipGlass.hairlineColor),
-                    selected = isSelected,
+            itemsIndexed(
+                EmojiCategory.entries,
+                key = { _, category -> category.name },
+                contentType = { _, _ -> "category_chip" },
+            ) { index, category ->
+                CategoryChip(
+                    titleRes = category.titleRes,
+                    isSelectedProvider = { index == current },
+                    chipShape = chipShape,
+                    unselectedBorder = unselectedBorder,
+                    chipColors = chipColors,
                     onClick = {
                         tapped = index
                         scope.launch {
                             // Open the sheet and scroll together, as one movement.
                             coroutineScope {
                                 launch { onJump() }
-                                launch { grid.animateScrollToItem(headingIndex[index]) }
+                                launch { grid.animateScrollToItem(HeadingIndex[index]) }
                             }
                             // The list gets shorter as the sheet reaches full height, so a
                             // scroll that ended first stops short and leaves the last row
                             // under the gesture bar. Finish it now the sheet has settled.
-                            grid.animateScrollToItem(headingIndex[index])
+                            grid.animateScrollToItem(HeadingIndex[index])
                         }
                     },
-                    label = { Text(stringResource(category.titleRes)) },
-                    // A filled chip with a tick says "selected" without relying on colour alone.
-                    leadingIcon = if (isSelected) {
-                        { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize)) }
-                    } else null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = chipGlass.tint,
-                        selectedContainerColor = colors.secondaryContainer,
-                        selectedLabelColor = colors.onSecondaryContainer,
-                        selectedLeadingIconColor = colors.onSecondaryContainer,
-                        labelColor = colors.onSurfaceVariant,
-                    ),
                 )
             }
         }
 
         val glyphSize = with(LocalDensity.current) { 28.dp.toSp() }
+        val emojiRipple = ripple(bounded = false, radius = SelectedCircle / 2)
         // The grid scrolls behind the gesture bar; this lets the last row clear it.
         val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LazyVerticalGrid(
@@ -167,7 +168,7 @@ fun EmojiPickerContent(
             ),
             verticalArrangement = Arrangement.spacedBy(RecurDimens.space2),
         ) {
-            sections.forEach { (category, options) ->
+            EmojiCategory.entries.forEach { category ->
                 item(
                     key = "heading-${category.name}",
                     span = { GridItemSpan(maxLineSpan) },
@@ -182,7 +183,7 @@ fun EmojiPickerContent(
                             .semantics { heading() },
                     )
                 }
-                items(options, key = { it.id }, contentType = { "emoji" }) { option ->
+                items(category.options, key = { it.id }, contentType = { "emoji" }) { option ->
                     val isSelected = option.glyph == selection
                     val name = stringResource(option.nameRes)
                     Box(
@@ -191,7 +192,7 @@ fun EmojiPickerContent(
                             .selectable(
                                 selected = isSelected,
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(bounded = false, radius = SelectedCircle / 2),
+                                indication = emojiRipple,
                                 role = Role.RadioButton,
                             ) { onPick(option.glyph) }
                             .semantics { contentDescription = name },
@@ -206,4 +207,32 @@ fun EmojiPickerContent(
             }
         }
     }
+}
+
+@Composable
+private fun CategoryChip(
+    titleRes: Int,
+    isSelectedProvider: () -> Boolean,
+    chipShape: Shape,
+    unselectedBorder: BorderStroke,
+    chipColors: SelectableChipColors,
+    onClick: () -> Unit,
+) {
+    val isSelected = isSelectedProvider()
+    // Glass chips: there's nothing moving behind them in the sheet, so the tint
+    // is solid, lifted off the sheet by the lit hairline and a soft shadow. The
+    // chosen chip is solid secondary container and casts the same shadow.
+    FilterChip(
+        modifier = Modifier.glassShadow(chipShape),
+        shape = chipShape,
+        border = if (isSelected) null else unselectedBorder,
+        selected = isSelected,
+        onClick = onClick,
+        label = { Text(stringResource(titleRes)) },
+        // A filled chip with a tick says "selected" without relying on colour alone.
+        leadingIcon = if (isSelected) {
+            { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize)) }
+        } else null,
+        colors = chipColors,
+    )
 }

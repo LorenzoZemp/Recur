@@ -1,6 +1,7 @@
 package com.lorenzozemp.recur.domain
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Works out payment dates and counts for a start date and frequency.
@@ -10,8 +11,8 @@ import java.time.LocalDate
  */
 object BillingSchedule {
     // A weekly subscription would take 19,000 years to reach this, so it only
-    // exists to give the search below a fixed upper bound.
-    private const val MAX_OCCURRENCES = 1_000_000
+    // exists to give the schedule math a fixed upper bound.
+    internal const val MAX_OCCURRENCES = 1_000_000
 
     /**
      * The next payment after [today], or null when [endDate] has passed and
@@ -27,9 +28,10 @@ object BillingSchedule {
         today: LocalDate,
         endDate: LocalDate? = null,
     ): LocalDate? {
+        if (startDate > today) return if (endDate == null || startDate <= endDate) startDate else null
         val total = totalOccurrences(startDate, frequency, endDate)
-        if (startDate > today) return startDate.takeIf { total > 0 }
-        val index = firstIndexOnOrAfter(today.plusDays(1), startDate, frequency) ?: return startDate
+        if (total == 0) return null
+        val index = firstIndexOnOrAfter(today.plusDays(1), startDate, frequency) ?: return null
         return if (index < total) frequency.occurrence(startDate, index) else null
     }
 
@@ -47,10 +49,11 @@ object BillingSchedule {
         from: LocalDate,
         untilExclusive: LocalDate,
         endDate: LocalDate? = null,
-    ): List<LocalDate> =
-        occurrenceIndices(startDate, frequency, from, untilExclusive, endDate)
-            ?.map { frequency.occurrence(startDate, it) }
-            ?: emptyList()
+    ): List<LocalDate> {
+        val indices = occurrenceIndices(startDate, frequency, from, untilExclusive, endDate) ?: return emptyList()
+        val count = indices.last - indices.first + 1
+        return List(count) { i -> frequency.occurrence(startDate, indices.first + i) }
+    }
 
     /**
      * At most [limit] payment dates on or after [onOrAfter].
@@ -65,9 +68,13 @@ object BillingSchedule {
         endDate: LocalDate? = null,
     ): List<LocalDate> {
         if (limit <= 0) return emptyList()
+        if (endDate != null && endDate < onOrAfter) return emptyList()
+        val total = totalOccurrences(startDate, frequency, endDate)
+        if (total == 0) return emptyList()
         val first = firstIndexOnOrAfter(onOrAfter, startDate, frequency) ?: return emptyList()
-        val count = minOf(limit, totalOccurrences(startDate, frequency, endDate) - first)
-        return (first until first + count).map { frequency.occurrence(startDate, it) }
+        val count = minOf(limit, total - first)
+        if (count <= 0) return emptyList()
+        return List(count) { i -> frequency.occurrence(startDate, first + i) }
     }
 
     /**
@@ -81,8 +88,10 @@ object BillingSchedule {
         endDate: LocalDate? = null,
     ): Int {
         if (startDate > today) return 0
+        val total = totalOccurrences(startDate, frequency, endDate)
+        if (total == 0) return 0
         val made = firstIndexOnOrAfter(today.plusDays(1), startDate, frequency) ?: MAX_OCCURRENCES
-        return minOf(made, totalOccurrences(startDate, frequency, endDate))
+        return minOf(made, total)
     }
 
     /** How many payments fall from [from] up to, but not including, [untilExclusive]. */
@@ -97,20 +106,137 @@ object BillingSchedule {
         return indices.last - indices.first + 1
     }
 
-    private fun occurrenceIndices(
+    internal fun occurrenceIndices(
         startDate: LocalDate,
         frequency: PaymentFrequency,
         from: LocalDate,
         untilExclusive: LocalDate,
         endDate: LocalDate?,
     ): IntRange? {
-        if (startDate >= untilExclusive) return null
+        if (startDate >= untilExclusive || from >= untilExclusive) return null
+        if (endDate != null && endDate < from) return null
+        val total = totalOccurrences(startDate, frequency, endDate)
+        if (total == 0) return null
         val first = firstIndexOnOrAfter(from, startDate, frequency) ?: return null
+        if (first >= total) return null
         val end = minOf(
             firstIndexOnOrAfter(untilExclusive, startDate, frequency) ?: MAX_OCCURRENCES,
-            totalOccurrences(startDate, frequency, endDate),
+            total,
         )
         return if (first < end) first until end else null
+    }
+
+    internal data class SubscriptionScheduleFacts(
+        val nextPaymentDate: LocalDate?,
+        val paidSoFarCount: Int,
+        val remainingMonthCount: Int,
+    )
+
+    internal fun scheduleFacts(
+        startDate: LocalDate,
+        frequency: PaymentFrequency,
+        today: LocalDate,
+        nextMonthStart: LocalDate,
+        endDate: LocalDate? = null,
+    ): SubscriptionScheduleFacts {
+        val total = totalOccurrences(startDate, frequency, endDate)
+        if (total == 0) {
+            return SubscriptionScheduleFacts(nextPaymentDate = null, paidSoFarCount = 0, remainingMonthCount = 0)
+        }
+        if (startDate > today) {
+            val remaining = if (startDate < nextMonthStart) {
+                minOf(
+                    firstIndexOnOrAfter(nextMonthStart, startDate, frequency) ?: MAX_OCCURRENCES,
+                    total,
+                )
+            } else {
+                0
+            }
+            return SubscriptionScheduleFacts(
+                nextPaymentDate = startDate,
+                paidSoFarCount = 0,
+                remainingMonthCount = remaining,
+            )
+        }
+        val nextIndex = firstIndexOnOrAfter(today.plusDays(1), startDate, frequency) ?: MAX_OCCURRENCES
+        val paidSoFarCount = minOf(nextIndex, total)
+        val nextPaymentDate = if (nextIndex < total) frequency.occurrence(startDate, nextIndex) else null
+
+        val remainingMonthCount = if ((endDate != null && endDate < today) || today >= nextMonthStart) {
+            0
+        } else {
+            val firstToday = firstIndexOnOrAfter(today, startDate, frequency) ?: MAX_OCCURRENCES
+            if (firstToday >= total) {
+                0
+            } else {
+                val monthEnd = minOf(
+                    firstIndexOnOrAfter(nextMonthStart, startDate, frequency) ?: MAX_OCCURRENCES,
+                    total,
+                )
+                (monthEnd - firstToday).coerceAtLeast(0)
+            }
+        }
+
+        return SubscriptionScheduleFacts(
+            nextPaymentDate = nextPaymentDate,
+            paidSoFarCount = paidSoFarCount,
+            remainingMonthCount = remainingMonthCount,
+        )
+    }
+
+    internal inline fun forEachUpcomingOccurrence(
+        startDate: LocalDate,
+        frequency: PaymentFrequency,
+        onOrAfter: LocalDate,
+        limit: Int,
+        endDate: LocalDate? = null,
+        action: (LocalDate) -> Unit,
+    ) {
+        if (limit <= 0) return
+        if (endDate != null && endDate < onOrAfter) return
+        val total = totalOccurrences(startDate, frequency, endDate)
+        if (total == 0) return
+        val first = firstIndexOnOrAfter(onOrAfter, startDate, frequency) ?: return
+        val count = minOf(limit, total - first)
+        for (i in 0 until count) {
+            action(frequency.occurrence(startDate, first + i))
+        }
+    }
+
+    internal inline fun widgetSummaryForSubscription(
+        startDate: LocalDate,
+        frequency: PaymentFrequency,
+        today: LocalDate,
+        nextMonthStart: LocalDate,
+        endDate: LocalDate?,
+        upcomingLimit: Int,
+        onResult: (remainingMonthCount: Int, firstUpcomingIndex: Int, upcomingCount: Int) -> Unit,
+    ) {
+        if (endDate != null && endDate < today) {
+            onResult(0, 0, 0)
+            return
+        }
+        val total = totalOccurrences(startDate, frequency, endDate)
+        if (total == 0) {
+            onResult(0, 0, 0)
+            return
+        }
+        val first = firstIndexOnOrAfter(today, startDate, frequency)
+        if (first == null || first >= total) {
+            onResult(0, 0, 0)
+            return
+        }
+        val remainingMonthCount = if (startDate >= nextMonthStart || today >= nextMonthStart) {
+            0
+        } else {
+            val monthEnd = minOf(
+                firstIndexOnOrAfter(nextMonthStart, startDate, frequency) ?: MAX_OCCURRENCES,
+                total,
+            )
+            (monthEnd - first).coerceAtLeast(0)
+        }
+        val upcomingCount = if (upcomingLimit > 0) minOf(upcomingLimit, total - first) else 0
+        onResult(remainingMonthCount, first, upcomingCount)
     }
 
     /**
@@ -119,22 +245,38 @@ object BillingSchedule {
      */
     private fun totalOccurrences(startDate: LocalDate, frequency: PaymentFrequency, endDate: LocalDate?): Int {
         if (endDate == null) return MAX_OCCURRENCES
+        if (endDate < startDate) return 0
         return firstIndexOnOrAfter(endDate.plusDays(1), startDate, frequency) ?: MAX_OCCURRENCES
     }
 
     /**
-     * Payment dates only ever move forward, so a binary search finds the first
-     * one on or after [date] in about twenty steps, however old the
-     * subscription is.
+     * Finds the first occurrence index on or after [date] in O(1) closed-form arithmetic.
      */
     private fun firstIndexOnOrAfter(date: LocalDate, startDate: LocalDate, frequency: PaymentFrequency): Int? {
-        var low = 0
-        var high = MAX_OCCURRENCES
-        while (low < high) {
-            val middle = low + (high - low) / 2
-            if (frequency.occurrence(startDate, middle) < date) low = middle + 1 else high = middle
+        if (date <= startDate) return 0
+        return when (frequency) {
+            PaymentFrequency.Weekly -> {
+                val days = ChronoUnit.DAYS.between(startDate, date)
+                val k = (days + 6L) / 7L
+                if (k < MAX_OCCURRENCES) k.toInt() else null
+            }
+            PaymentFrequency.Fortnightly -> {
+                val days = ChronoUnit.DAYS.between(startDate, date)
+                val k = (days + 13L) / 14L
+                if (k < MAX_OCCURRENCES) k.toInt() else null
+            }
+            PaymentFrequency.Monthly -> firstMonthBasedIndex(date, startDate, step = 1L)
+            PaymentFrequency.Quarterly -> firstMonthBasedIndex(date, startDate, step = 3L)
+            PaymentFrequency.HalfYearly -> firstMonthBasedIndex(date, startDate, step = 6L)
+            PaymentFrequency.Yearly -> firstMonthBasedIndex(date, startDate, step = 12L)
         }
-        return if (low < MAX_OCCURRENCES) low else null
+    }
+
+    private fun firstMonthBasedIndex(date: LocalDate, startDate: LocalDate, step: Long): Int? {
+        val m = (date.year - startDate.year) * 12L + (date.monthValue - startDate.monthValue)
+        val k = m / step
+        val idx = if (m % step != 0L || minOf(startDate.dayOfMonth, date.lengthOfMonth()) < date.dayOfMonth) k + 1L else k
+        return if (idx < MAX_OCCURRENCES) idx.toInt() else null
     }
 }
 

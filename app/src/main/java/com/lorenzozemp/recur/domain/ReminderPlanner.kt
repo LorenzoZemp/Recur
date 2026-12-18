@@ -22,8 +22,15 @@ data class DueReminder(
  */
 object ReminderPlanner {
     /** The earliest reminder strictly after [after], or null when none is scheduled. */
-    fun nextDelivery(subscriptions: List<Subscription>, after: LocalDateTime): LocalDateTime? =
-        subscriptions.mapNotNull { upcoming(it, after).firstOrNull()?.deliverAt }.minOrNull()
+    fun nextDelivery(subscriptions: List<Subscription>, after: LocalDateTime): LocalDateTime? {
+        var earliest: LocalDateTime? = null
+        val afterDate = after.toLocalDate()
+        for (subscription in subscriptions) {
+            val candidate = nextDeliveryFor(subscription, after, afterDate) ?: continue
+            if (earliest == null || candidate < earliest) earliest = candidate
+        }
+        return earliest
+    }
 
     /**
      * Reminders whose time fell after [afterExclusive] and no later than
@@ -36,32 +43,64 @@ object ReminderPlanner {
         untilInclusive: LocalDateTime,
     ): List<DueReminder> {
         if (untilInclusive <= afterExclusive) return emptyList()
-        return subscriptions
-            .flatMap { subscription ->
-                upcoming(subscription, afterExclusive, limit = MAX_CATCH_UP).takeWhile { it.deliverAt <= untilInclusive }
+        val afterDate = afterExclusive.toLocalDate()
+        val result = ArrayList<DueReminder>()
+        for (subscription in subscriptions) {
+            val daysBefore = subscription.reminderTiming.daysBeforePayment ?: continue
+            val time = LocalTime.of(subscription.reminderTime.hour, subscription.reminderTime.minute)
+            val firstPayment = afterDate.plusDays(daysBefore.toLong())
+            var added = 0
+            BillingSchedule.forEachUpcomingOccurrence(
+                subscription.startDate,
+                subscription.frequency,
+                onOrAfter = firstPayment,
+                limit = MAX_CATCH_UP + 1,
+                endDate = subscription.endDate,
+            ) { payment ->
+                val deliverAt = payment.minusDays(daysBefore.toLong()).atTime(time)
+                if (deliverAt > untilInclusive) return@forEachUpcomingOccurrence
+                if (deliverAt > afterExclusive && added < MAX_CATCH_UP) {
+                    result += DueReminder(
+                        subscriptionId = subscription.id,
+                        name = subscription.name,
+                        paymentDate = payment,
+                        deliverAt = deliverAt,
+                    )
+                    added++
+                }
             }
-            .sortedWith(compareBy<DueReminder> { it.deliverAt }.thenBy { it.name }.thenBy { it.subscriptionId.toString() })
+        }
+        if (result.size > 1) {
+            result.sortWith(
+                compareBy<DueReminder> { it.deliverAt }
+                    .thenBy { it.name }
+                    .thenComparing { a, b -> compareIds(a.subscriptionId, b.subscriptionId) }
+            )
+        }
+        return result
     }
 
-    /** This subscription's next reminders after [after], soonest first. */
-    private fun upcoming(subscription: Subscription, after: LocalDateTime, limit: Int = 2): List<DueReminder> {
-        val daysBefore = subscription.reminderTiming.daysBeforePayment ?: return emptyList()
+    private fun nextDeliveryFor(
+        subscription: Subscription,
+        after: LocalDateTime,
+        afterDate: LocalDate,
+    ): LocalDateTime? {
+        val daysBefore = subscription.reminderTiming.daysBeforePayment ?: return null
         val time = LocalTime.of(subscription.reminderTime.hour, subscription.reminderTime.minute)
         // A reminder on or after `after`'s date belongs to a payment at least
-        // `daysBefore` later. One extra occurrence covers a reminder earlier today.
-        val firstPayment = after.toLocalDate().plusDays(daysBefore.toLong())
-        return BillingSchedule
-            .upcomingOccurrences(subscription.startDate, subscription.frequency, firstPayment, limit + 1, subscription.endDate)
-            .map { payment ->
-                DueReminder(
-                    subscriptionId = subscription.id,
-                    name = subscription.name,
-                    paymentDate = payment,
-                    deliverAt = payment.minusDays(daysBefore.toLong()).atTime(time),
-                )
-            }
-            .filter { it.deliverAt > after }
-            .take(limit)
+        // `daysBefore` later. Checking at most 2 occurrences covers a reminder earlier today.
+        val firstPayment = afterDate.plusDays(daysBefore.toLong())
+        BillingSchedule.forEachUpcomingOccurrence(
+            subscription.startDate,
+            subscription.frequency,
+            onOrAfter = firstPayment,
+            limit = 2,
+            endDate = subscription.endDate,
+        ) { payment ->
+            val deliverAt = payment.minusDays(daysBefore.toLong()).atTime(time)
+            if (deliverAt > after) return deliverAt
+        }
+        return null
     }
 
     // After a long time switched off, a weekly subscription could owe dozens

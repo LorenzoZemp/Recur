@@ -49,6 +49,8 @@ import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.ui.theme.RecurDimens
 import com.lorenzozemp.recur.ui.theme.RecurType
 
+private val MenuChipShape = RoundedCornerShape(RecurDimens.radiusChip)
+
 /** The current choice in a row, in the accent colour, opening a menu of the others. */
 @Composable
 fun <T> MenuValue(
@@ -65,7 +67,7 @@ fun <T> MenuValue(
     Box {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(RecurDimens.radiusChip))
+                .clip(MenuChipShape)
                 .clickable(enabled = enabled, role = Role.DropdownList) { isOpen = true }
                 .heightIn(min = 40.dp)
                 .padding(start = RecurDimens.space3)
@@ -81,13 +83,13 @@ fun <T> MenuValue(
         }
         // Glass in its own window: nothing behind it can blur, so the tint is solid, but it keeps
         // the lit hairline and soft shadow of the rest of the control layer.
-        val glass = GlassDefaults.style(opaque = true)
+        val glass = if (isOpen) GlassDefaults.style(opaque = true) else null
         DropdownMenu(
             expanded = isOpen,
             onDismissRequest = { isOpen = false },
             shape = MaterialTheme.shapes.large,
-            containerColor = glass.tint,
-            border = glassBorder(glass.hairlineColor),
+            containerColor = glass?.tint ?: Color.Unspecified,
+            border = if (glass != null) glassBorder(glass.hairlineColor) else null,
         ) {
             for (option in options) {
                 DropdownMenuItem(

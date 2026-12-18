@@ -40,6 +40,7 @@ import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,13 +50,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -100,6 +104,9 @@ import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.Locale
+
+private val FadeColors = listOf(Color.Transparent, Color.Black)
 
 /** Everything the editor can ask the view model to do. */
 class EditorActions(
@@ -128,9 +135,12 @@ fun EditorSheetContent(
     heroMorphing: Boolean = true,
 ) {
     val locale = state.environment.locale
-    val dates = remember(locale) { DateFormats(locale) }
+    val dates = remember(locale) { DateFormats.forLocale(locale) }
     val draft = editor.draft
-    val validation = draft.validation(locale, state.money.maxPrice)
+    val maxPrice = state.money.maxPrice
+    val validation = remember(editor.showErrors, draft, locale, maxPrice) {
+        if (editor.showErrors) draft.validation(locale, maxPrice) else null
+    }
     val focus = LocalFocusManager.current
     val quiet = remember { MutableInteractionSource() }
 
@@ -190,7 +200,7 @@ fun EditorSheetContent(
                     onClickLabel = stringResource(R.string.editor_change_icon),
                 )
             }
-            ErrorFor(validation.emojiError, editor.showErrors, state)
+            ErrorFor(validation?.emojiError, locale, maxPrice)
 
             SegmentRow(SegmentPosition.Only) {
                 Text(stringResource(R.string.editor_name), style = RecurType.titleMedium)
@@ -207,18 +217,19 @@ fun EditorSheetContent(
                     modifier = Modifier.weight(1f),
                 )
             }
-            ErrorFor(validation.nameError, editor.showErrors, state)
+            ErrorFor(validation?.nameError, locale, maxPrice)
 
             GroupLabel(stringResource(R.string.editor_billing_details), Modifier.padding(top = RecurDimens.space7))
             SegmentGroup {
                 val priceLabel = stringResource(R.string.editor_price, state.money.currency.currencyCode)
+                val pricePlaceholder = remember(locale, state.money.currency) { state.money.pricePlaceholder }
                 SegmentRow(SegmentPosition.First) {
                     Text(priceLabel, style = RecurType.titleMedium)
                     DraftTextField(
                         value = draft.priceText,
                         onValueChange = actions.onPrice,
                         label = priceLabel,
-                        placeholder = state.money.pricePlaceholder,
+                        placeholder = pricePlaceholder,
                         tabular = true,
                         tidy = state.money::limitPriceDecimals,
                         // Yen and won ask for a whole-number keypad. Gboard still shows a
@@ -250,20 +261,25 @@ fun EditorSheetContent(
                     EndDateValue(draft.endDate, draft.startDate, state.today, dates, actions.onEndDate)
                 }
             }
-            ErrorFor(validation.priceError, editor.showErrors, state)
-            ErrorFor(validation.endDateError, editor.showErrors, state)
+            ErrorFor(validation?.priceError, locale, maxPrice)
+            ErrorFor(validation?.endDateError, locale, maxPrice)
 
             GroupLabel(stringResource(R.string.editor_reminder), Modifier.padding(top = RecurDimens.space7))
             ReminderGroup(draft, state.preferences.remindersEnabled, dates, actions)
 
             GroupLabel(stringResource(R.string.editor_next_payment), Modifier.padding(top = RecurDimens.space7))
             SegmentRow(SegmentPosition.Only, leadingIcon = R.drawable.ic_calendar_month) {
-                val next = BillingSchedule.nextPaymentDate(draft.startDate, draft.frequency, state.today, draft.endDate)
-                val final = BillingSchedule.finalPaymentDate(draft.startDate, draft.frequency, draft.endDate)
+                val next = remember(draft.startDate, draft.frequency, state.today, draft.endDate) {
+                    BillingSchedule.nextPaymentDate(draft.startDate, draft.frequency, state.today, draft.endDate)
+                }
+                val isFinal = remember(next, draft.startDate, draft.frequency, draft.endDate) {
+                    next != null && draft.endDate != null &&
+                        next == BillingSchedule.finalPaymentDate(draft.startDate, draft.frequency, draft.endDate)
+                }
                 Text(
-                    when (next) {
-                        null -> stringResource(R.string.editor_no_payments_left)
-                        final -> stringResource(R.string.editor_final_payment_sentence, dates.full(next))
+                    when {
+                        next == null -> stringResource(R.string.editor_no_payments_left)
+                        isFinal -> stringResource(R.string.editor_final_payment_sentence, dates.full(next))
                         else -> stringResource(R.string.editor_next_payment_sentence, dates.full(next))
                     },
                     style = RecurType.bodyLarge,
@@ -291,29 +307,38 @@ fun EditorSheetContent(
  */
 private fun Modifier.fadingTopEdge(scroll: ScrollState) = this
     // Drawn to its own layer so the fade erases the form, not the sheet behind it.
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        // Grows with the first few pixels of scrolling, so nothing fades while the form is at rest.
-        val height = minOf(scroll.value.toFloat(), 24.dp.toPx())
-        if (height > 0f) {
-            drawRect(
-                brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = height),
-                blendMode = BlendMode.DstIn,
-            )
+    .graphicsLayer {
+        compositingStrategy = if (scroll.value > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+    .drawWithCache {
+        val maxHeight = 24.dp.toPx()
+        val fadeBrush = Brush.verticalGradient(FadeColors, startY = 0f, endY = maxHeight)
+        val rectSize = Size(size.width, maxHeight)
+        onDrawWithContent {
+            drawContent()
+            // Grows with the first few pixels of scrolling, so nothing fades while the form is at rest.
+            val scrollValue = scroll.value
+            if (scrollValue > 0 && maxHeight > 0f) {
+                val fraction = (scrollValue.toFloat() / maxHeight).coerceAtMost(1f)
+                scale(scaleX = 1f, scaleY = fraction, pivot = Offset.Zero) {
+                    drawRect(brush = fadeBrush, size = rectSize, blendMode = BlendMode.DstIn)
+                }
+            }
         }
     }
 
 @Composable
-private fun ErrorFor(error: SubscriptionDraftError?, show: Boolean, state: RecurUiState) {
-    if (error == null || !show) return
+private fun ErrorFor(error: SubscriptionDraftError?, locale: Locale, maxPrice: Double) {
+    if (error == null) return
     val text = when (error) {
         SubscriptionDraftError.NameTooLong -> stringResource(error.messageRes, SubscriptionDraft.MAX_NAME_LENGTH)
         // The limit depends on the currency, and is written the way the region groups its digits.
-        SubscriptionDraftError.PriceOutOfRange -> stringResource(
-            error.messageRes,
-            NumberFormat.getIntegerInstance(state.environment.locale).format(state.money.maxPrice),
-        )
+        SubscriptionDraftError.PriceOutOfRange -> {
+            val formattedMax = remember(locale, maxPrice) {
+                NumberFormat.getIntegerInstance(locale).format(maxPrice)
+            }
+            stringResource(error.messageRes, formattedMax)
+        }
         else -> stringResource(error.messageRes)
     }
     ValidationMessage(text)
@@ -361,6 +386,8 @@ private fun ReminderGroup(
     }
 }
 
+private class EchoSync(var seen: String, val sent: ArrayDeque<String> = ArrayDeque())
+
 /**
  * A right-aligned text field inside a row.
  *
@@ -386,16 +413,17 @@ private fun DraftTextField(
     // `value` is behind the field, and copying it in would undo the newest
     // keystrokes. So the field only takes `value` when it has changed to
     // something the field didn't send itself, such as a different draft.
-    val sent = remember { mutableListOf<String>() }
-    var seen by remember { mutableStateOf(value) }
-    if (value != seen) {
-        seen = value
-        val echo = sent.lastIndexOf(value)
-        if (echo >= 0) {
-            repeat(echo + 1) { sent.removeAt(0) }
-        } else if (field.text != value) {
-            sent.clear()
-            field = TextFieldValue(value, TextRange(value.length))
+    val sync = remember { EchoSync(value) }
+    LaunchedEffect(value) {
+        if (value != sync.seen) {
+            sync.seen = value
+            val echo = sync.sent.lastIndexOf(value)
+            if (echo >= 0) {
+                repeat(echo + 1) { sync.sent.removeFirst() }
+            } else if (field.text != value) {
+                sync.sent.clear()
+                field = TextFieldValue(value, TextRange(value.length))
+            }
         }
     }
     val colors = MaterialTheme.colorScheme
@@ -416,7 +444,7 @@ private fun DraftTextField(
             val changed = next.text != field.text
             field = next
             if (changed) {
-                sent += next.text
+                sync.sent.addLast(next.text)
                 onValueChange(next.text)
             }
         },

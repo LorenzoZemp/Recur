@@ -1,5 +1,6 @@
 package com.lorenzozemp.recur.ui.paper
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -9,11 +10,12 @@ import androidx.compose.material3.ripple
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.graphics.shapes.Morph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -39,7 +41,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,14 +71,7 @@ import com.lorenzozemp.recur.ui.theme.RecurType
 
 /** True when system animations are switched off; springs then snap and numbers don't roll. */
 @Composable
-fun animationsEnabled(): Boolean {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    return remember(context) {
-        android.provider.Settings.Global.getFloat(
-            context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
-        ) != 0f
-    }
-}
+fun animationsEnabled(): Boolean = ValueAnimator.areAnimatorsEnabled()
 
 /** The large title at the top of each of the four main screens. It scrolls with the content. */
 @Composable
@@ -164,25 +161,34 @@ private fun RollingAmount(amount: String) {
 
 /** A subscription's emoji in a fixed-width column, so names line up down a list. */
 @Composable
-fun RowEmoji(emoji: String, modifier: Modifier = Modifier) {
+fun RowEmoji(
+    emoji: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit? = null,
+) {
     // Sized in dp, not sp: the glyph is a picture, and the text beside it
     // already grows with the font-size setting.
-    val size = with(LocalDensity.current) { RecurDimens.emojiRow.toSp() }
-    Box(modifier = modifier.width(40.dp), contentAlignment = Alignment.Center) {
-        Text(text = emoji, fontSize = size, modifier = Modifier.clearAndSetSemantics { })
-    }
+    val resolvedSize = fontSize ?: with(LocalDensity.current) { RecurDimens.emojiRow.toSp() }
+    Text(
+        text = emoji,
+        fontSize = resolvedSize,
+        textAlign = TextAlign.Center,
+        modifier = modifier.width(40.dp).clearAndSetSemantics { },
+    )
 }
 
-/** The shapes the editor's hero drifts through, in order, before starting again. */
+/** The morph pairs between the shapes the editor's hero drifts through, built lazily once. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private val heroShapes
-    get() = listOf(
+private val HeroMorphs by lazy {
+    val shapes = listOf(
         MaterialShapes.Cookie9Sided,
         MaterialShapes.Clover4Leaf,
         MaterialShapes.Cookie12Sided,
         MaterialShapes.Square,
         MaterialShapes.Flower,
     )
+    shapes.indices.map { Morph(shapes[it], shapes[(it + 1) % shapes.size]) }
+}
 
 /** The hero starts a new morph this often, counting from the start of the last one. */
 private const val HERO_MORPH_EVERY_MILLIS = 2_000L
@@ -194,7 +200,7 @@ private const val HERO_TURN_PER_MORPH = 30f
  * The emoji on a soft nine-sided cookie, heading the detail sheet and the
  * editor. The emoji pops whenever it changes.
  *
- * With [morphing] the cookie morphs through [heroShapes], turning a little
+ * With [morphing] the cookie morphs through [HeroMorphs], turning a little
  * each time, and with [onClick] the whole hero becomes a button. Between
  * morphs it rests completely still, so nothing redraws while it waits.
  */
@@ -227,10 +233,6 @@ fun EmojiHero(
 
     // Morph number n runs from shape n to the one after it. `morphsDone` only
     // ever counts up, so the turn keeps going the same way round.
-    val morphs = remember {
-        val shapes = heroShapes
-        shapes.indices.map { Morph(shapes[it], shapes[(it + 1) % shapes.size]) }
-    }
     var morphsDone by remember { mutableIntStateOf(0) }
     val progress = remember { Animatable(0f) }
     val morphSpec = motion.slowSpatialSpec<Float>()
@@ -254,21 +256,31 @@ fun EmojiHero(
         }
     }
 
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val squeeze by animateFloatAsState(
-        targetValue = if (pressed && animate) 0.92f else 1f,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "squeeze",
-    )
+    val interaction = if (onClick != null) remember { MutableInteractionSource() } else null
+    val squeezeState = if (interaction != null) {
+        val pressed by interaction.collectIsPressedAsState()
+        animateFloatAsState(
+            targetValue = if (pressed && animate) 0.92f else 1f,
+            animationSpec = motion.fastSpatialSpec(),
+            label = "squeeze",
+        )
+    } else null
 
     val glyphSize = with(LocalDensity.current) { 48.dp.toSp() }
     Box(
         modifier = modifier
             .size(RecurDimens.emojiHero)
-            .scale(squeeze)
             .then(
-                if (onClick != null) Modifier.clickable(
+                if (squeezeState != null) {
+                    Modifier.graphicsLayer {
+                        val s = squeezeState.value
+                        scaleX = s
+                        scaleY = s
+                    }
+                } else Modifier
+            )
+            .then(
+                if (onClick != null && interaction != null) Modifier.clickable(
                     interactionSource = interaction,
                     // The shapes poke outside a circle, so the ripple is a soft unbounded one.
                     indication = ripple(bounded = false, radius = RecurDimens.emojiHero / 2),
@@ -283,21 +295,35 @@ fun EmojiHero(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        val useMorphs = morphing || morphsDone > 0
+        val staticShape = if (!useMorphs) MaterialShapes.Cookie9Sided.toShape() else null
         Box(
             Modifier
                 .matchParentSize()
                 // Read inside the layer and draw blocks, so each frame redraws without recomposing.
-                .graphicsLayer { rotationZ = (morphsDone + progress.value) * HERO_TURN_PER_MORPH }
+                .then(
+                    if (useMorphs) {
+                        Modifier.graphicsLayer { rotationZ = (morphsDone + progress.value) * HERO_TURN_PER_MORPH }
+                    } else Modifier
+                )
                 .drawWithCache {
-                    val path = Path()
-                    // Material's shapes are one unit across; stretch them to the hero's size.
-                    val stretch = Matrix().apply { scale(x = size.width, y = size.height) }
-                    onDrawBehind {
-                        path.rewind()
-                        morphs[morphsDone % morphs.size].toPath(progress = progress.value, path = path)
-                        path.transform(stretch)
-                        path.translate(size.center - path.getBounds().center)
-                        drawPath(path, color)
+                    if (staticShape != null) {
+                        val outline = staticShape.createOutline(size, layoutDirection, this)
+                        onDrawBehind {
+                            drawOutline(outline, color)
+                        }
+                    } else {
+                        val path = Path()
+                        // Material's shapes are one unit across; stretch them to the hero's size.
+                        val stretch = Matrix().apply { scale(x = size.width, y = size.height) }
+                        val morphs = HeroMorphs
+                        onDrawBehind {
+                            path.rewind()
+                            morphs[morphsDone % morphs.size].toPath(progress = progress.value, path = path)
+                            path.transform(stretch)
+                            path.translate(size.center - path.getBounds().center)
+                            drawPath(path, color)
+                        }
                     }
                 }
         )
@@ -305,10 +331,32 @@ fun EmojiHero(
             text = emoji,
             fontSize = glyphSize,
             // The hero's own description already names the emoji.
-            modifier = Modifier.scale(pop.value).clearAndSetSemantics { },
+            modifier = Modifier
+                .graphicsLayer {
+                    val s = pop.value
+                    scaleX = s
+                    scaleY = s
+                }
+                .clearAndSetSemantics { },
         )
     }
 }
+
+private val PaperCardShape = RoundedCornerShape(RecurDimens.radiusCard)
+private val SegmentFirstShape = RoundedCornerShape(
+    RecurDimens.radiusGroup,
+    RecurDimens.radiusGroup,
+    RecurDimens.radiusSeam,
+    RecurDimens.radiusSeam,
+)
+private val SegmentMiddleShape = RoundedCornerShape(RecurDimens.radiusSeam)
+private val SegmentLastShape = RoundedCornerShape(
+    RecurDimens.radiusSeam,
+    RecurDimens.radiusSeam,
+    RecurDimens.radiusGroup,
+    RecurDimens.radiusGroup,
+)
+private val SegmentOnlyShape = RoundedCornerShape(RecurDimens.radiusGroup)
 
 /** The one opaque container for grouped content, such as the calendar month. */
 @Composable
@@ -320,7 +368,7 @@ fun PaperCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(RecurDimens.radiusCard))
+            .clip(PaperCardShape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(contentPadding),
         content = content,
@@ -368,13 +416,11 @@ fun SegmentRow(
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val outer = RecurDimens.radiusGroup
-    val seam = RecurDimens.radiusSeam
     val shape = when (position) {
-        SegmentPosition.First -> RoundedCornerShape(outer, outer, seam, seam)
-        SegmentPosition.Middle -> RoundedCornerShape(seam)
-        SegmentPosition.Last -> RoundedCornerShape(seam, seam, outer, outer)
-        SegmentPosition.Only -> RoundedCornerShape(outer)
+        SegmentPosition.First -> SegmentFirstShape
+        SegmentPosition.Middle -> SegmentMiddleShape
+        SegmentPosition.Last -> SegmentLastShape
+        SegmentPosition.Only -> SegmentOnlyShape
     }
     Row(
         modifier = modifier

@@ -21,10 +21,13 @@ import com.lorenzozemp.recur.domain.Subscription
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -74,19 +77,28 @@ class SystemReminderAlarms(private val context: Context) : ReminderAlarms {
 class SystemReminderNotifier(private val context: Context) : ReminderNotifier {
     private val manager = NotificationManagerCompat.from(context)
 
-    init {
-        // Creating a channel that already exists does nothing, so this is safe on every launch.
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.reminder_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply { description = context.getString(R.string.reminder_channel_description) }
-        )
+    @Volatile
+    private var channelCreated = false
+
+    private fun ensureChannel() {
+        if (channelCreated) return
+        synchronized(this) {
+            if (channelCreated) return
+            // Creating a channel that already exists does nothing, so this is safe on every launch.
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.reminder_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply { description = context.getString(R.string.reminder_channel_description) }
+            )
+            channelCreated = true
+        }
     }
 
     /** False when notifications are off for the app, or the person muted just this channel. */
     override fun canPost(): Boolean {
+        ensureChannel()
         if (!manager.areNotificationsEnabled()) return false
         val channel = manager.getNotificationChannel(CHANNEL_ID)
         return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
@@ -158,6 +170,22 @@ class PrefsReminderStateStore(context: Context) : ReminderStateStore {
         get() = prefs.instant(KEY_SCHEDULED_FOR)
         set(value) = prefs.edit { putInstant(KEY_SCHEDULED_FOR, value) }
 
+    override fun writeCheckpoints(
+        lastCheckedAt: Instant?,
+        lastCheckedLocal: LocalDateTime?,
+        scheduledFor: Instant?,
+    ) {
+        prefs.edit {
+            putInstant(KEY_LAST_CHECKED, lastCheckedAt)
+            if (lastCheckedLocal == null) {
+                remove(KEY_LAST_CHECKED_LOCAL)
+            } else {
+                putString(KEY_LAST_CHECKED_LOCAL, lastCheckedLocal.toString())
+            }
+            putInstant(KEY_SCHEDULED_FOR, scheduledFor)
+        }
+    }
+
     private fun android.content.SharedPreferences.instant(key: String): Instant? =
         if (contains(key)) Instant.ofEpochMilli(getLong(key, 0)) else null
 
@@ -187,15 +215,24 @@ class AlarmReminderScheduler(
     // a receiver always plans from the data as it is when its turn comes, and
     // never sets the alarm from a list that was read before a newer save.
     private val turn = Mutex()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override suspend fun reconcile(subscriptions: List<Subscription>, enabled: Boolean) =
-        turn.withLock { engine.sync(subscriptions, enabled) }
+        withContext(Dispatchers.IO) {
+            turn.withLock { engine.sync(subscriptions, enabled) }
+        }
 
-    override fun clearDelivered() = engine.clearDelivered()
+    override fun clearDelivered() {
+        ioScope.launch { engine.clearDelivered() }
+    }
 
     /** For the receivers, which have no view model to hand them the current data. */
-    suspend fun syncFromStorage() = turn.withLock {
-        engine.sync(repository.all(), preferences.preferences.first().remindersEnabled)
+    suspend fun syncFromStorage() = withContext(Dispatchers.IO) {
+        turn.withLock {
+            val enabled = preferences.preferences.first().remindersEnabled
+            val subscriptions = if (enabled) repository.all() else emptyList()
+            engine.sync(subscriptions, enabled)
+        }
     }
 }
 
@@ -222,15 +259,18 @@ class ReminderRestoreReceiver : BroadcastReceiver() {
 }
 
 private fun Context.syncReminders(pending: BroadcastReceiver.PendingResult) {
-    val scheduler = (applicationContext as RecurApplication).container.reminderScheduler
+    val app = applicationContext as RecurApplication
     // goAsync keeps the process alive for the few milliseconds the database read takes.
-    CoroutineScope(Dispatchers.Default).launch {
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         try {
-            runCatching { scheduler.syncFromStorage() }
-                .onFailure { if (it is CancellationException) throw it }
-            // The same events (a restart, a new day, a clock change) leave the widgets out of date too.
-            runCatching { RecurWidgets.updateAll(this@syncReminders) }
-                .onFailure { if (it is CancellationException) throw it }
+            withTimeoutOrNull(8_000L) {
+                val scheduler = app.container.reminderScheduler
+                runCatching { scheduler.syncFromStorage() }
+                    .onFailure { if (it is CancellationException) throw it }
+                // The same events (a restart, a new day, a clock change) leave the widgets out of date too.
+                runCatching { RecurWidgets.updateAll(app) }
+                    .onFailure { if (it is CancellationException) throw it }
+            }
         } finally {
             pending.finish()
         }

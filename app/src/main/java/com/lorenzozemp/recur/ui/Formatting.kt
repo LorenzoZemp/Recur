@@ -13,6 +13,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Date formats written as "which parts to show" rather than a fixed pattern,
@@ -23,14 +24,16 @@ class DateFormats(private val locale: Locale) {
     private fun parts(skeleton: String) =
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
 
-    private val dayMonthShort = parts("MMMd")
-    private val dayMonthWide = parts("MMMMd")
-    private val full = parts("yMMMMd")
-    private val weekdayDayMonth = parts("EEEMMMd")
-    private val weekdayFull = parts("EEEEMMMMd")
-    private val monthName = parts("LLLL")
-    private val monthYear = parts("yMMMM")
-    private val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+    private val dayMonthShort by lazy(LazyThreadSafetyMode.PUBLICATION) { parts("MMMd") }
+    private val dayMonthWide by lazy(LazyThreadSafetyMode.PUBLICATION) { parts("MMMMd") }
+    private val full by lazy(LazyThreadSafetyMode.PUBLICATION) { parts("yMMMMd") }
+    private val weekdayDayMonth by lazy(LazyThreadSafetyMode.PUBLICATION) { parts("EEEMMMd") }
+    private val weekdayFull by lazy(LazyThreadSafetyMode.PUBLICATION) { parts("EEEEMMMMd") }
+    private val monthName by lazy(LazyThreadSafetyMode.PUBLICATION) { parts("LLLL") }
+    private val monthYear by lazy(LazyThreadSafetyMode.PUBLICATION) { parts("yMMMM") }
+    private val time by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+    }
 
     /** "8 Oct" */
     fun dayMonthShort(date: LocalDate): String = dayMonthShort.format(date)
@@ -48,6 +51,12 @@ class DateFormats(private val locale: Locale) {
     fun monthYear(month: YearMonth): String = monthYear.format(month.atDay(1))
     /** "9:00 am" or "09:00", following the region. */
     fun time(time: ReminderTime): String = this.time.format(LocalTime.of(time.hour, time.minute))
+
+    companion object {
+        private val cache = ConcurrentHashMap<Locale, DateFormats>()
+
+        fun forLocale(locale: Locale): DateFormats = cache.computeIfAbsent(locale, ::DateFormats)
+    }
 }
 
 @get:StringRes

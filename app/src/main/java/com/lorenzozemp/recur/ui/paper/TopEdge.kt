@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,7 +84,7 @@ fun TopEdge(
     // Derived here rather than in the caller so scrolling only recomposes TopEdge when the
     // scrolled flag flips, instead of invalidating the root screen on every scroll pixel.
     val scrolled by remember(edge) { derivedStateOf { edge.scrolled } }
-    val shown by animateFloatAsState(
+    val shownState = animateFloatAsState(
         targetValue = if (scrolled) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "top edge",
@@ -92,23 +93,35 @@ fun TopEdge(
         modifier
             .fillMaxWidth()
             .height(pinned + FadeLength)
-            .graphicsLayer { alpha = shown }
-            .edgeFrost(state, pinned, paper),
+            .edgeFrost(state, pinned, paper, shownState),
     )
 }
 
 // Full strength over what's pinned, then fading out over FadeLength: the blur thins while the
 // mask fades its tint. Solid glass fades the paper colour instead.
 @Composable
-private fun Modifier.edgeFrost(state: GlassState?, pinned: Dp, paper: Color): Modifier {
+private fun Modifier.edgeFrost(
+    state: GlassState?,
+    pinned: Dp,
+    paper: Color,
+    shownState: State<Float>,
+): Modifier {
     val fadeStart = pinned / (pinned + FadeLength)
     if (state == null || LocalOpaqueGlass.current) {
-        return background(Brush.verticalGradient(0f to paper, fadeStart to paper, 1f to paper.copy(alpha = 0f)))
+        val brush = remember(paper, fadeStart) {
+            Brush.verticalGradient(0f to paper, fadeStart to paper, 1f to paper.copy(alpha = 0f))
+        }
+        return graphicsLayer { alpha = shownState.value }.background(brush)
     }
     val (startY, endY) = with(LocalDensity.current) { pinned.toPx() to (pinned + FadeLength).toPx() }
-    val style = GlassDefaults.frost(paper).then {
-        progressive(HazeProgressive.verticalGradient(LinearEasing, startY, 1f, endY, 0f))
-        mask(Brush.verticalGradient(0f to Color.Black, fadeStart to Color.Black, 1f to Color.Transparent))
+    val style = remember(paper, startY, endY, fadeStart, shownState) {
+        val progressive = HazeProgressive.verticalGradient(LinearEasing, startY, 1f, endY, 0f)
+        val mask = Brush.verticalGradient(0f to Color.Black, fadeStart to Color.Black, 1f to Color.Transparent)
+        GlassDefaults.frost(paper).then {
+            progressive(progressive)
+            mask(mask)
+            alpha(shownState.value)
+        }
     }
     return hazeBlur(HazeInput.Sources(state.haze), style)
 }

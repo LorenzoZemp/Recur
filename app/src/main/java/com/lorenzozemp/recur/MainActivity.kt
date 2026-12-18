@@ -10,7 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lorenzozemp.recur.data.AppAppearance
@@ -30,9 +30,9 @@ class MainActivity : ComponentActivity() {
         // Opened from a reminder or a widget before the app was running.
         if (savedInstanceState == null) handleLaunch(intent)
         setContent {
-            val state by viewModel.state.collectAsStateWithLifecycle()
-            if (!state.isLoaded) return@setContent
-            val darkTheme = when (state.preferences.appearance) {
+            val theme by viewModel.themeState.collectAsStateWithLifecycle()
+            if (!theme.isLoaded) return@setContent
+            val darkTheme = when (theme.appearance) {
                 AppAppearance.System -> isSystemInDarkTheme()
                 AppAppearance.Light -> false
                 AppAppearance.Dark -> true
@@ -40,12 +40,11 @@ class MainActivity : ComponentActivity() {
             // The status and navigation bar icons follow the app's theme, not the
             // phone's: choosing Dark here on a light phone would otherwise leave
             // dark icons on dark paper.
-            DisposableEffect(darkTheme) {
+            SideEffect(darkTheme) {
                 val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                onDispose { }
             }
-            RecurTheme(darkTheme = darkTheme, useWallpaperColors = state.preferences.useWallpaperColors) {
+            RecurTheme(darkTheme = darkTheme, useWallpaperColors = theme.useWallpaperColors) {
                 RecurApp(viewModel)
             }
         }

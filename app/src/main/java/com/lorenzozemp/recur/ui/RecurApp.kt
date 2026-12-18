@@ -9,11 +9,12 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,12 +44,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -70,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +90,7 @@ import com.lorenzozemp.recur.ui.editor.EditorActions
 import com.lorenzozemp.recur.ui.editor.EditorSheetContent
 import com.lorenzozemp.recur.ui.editor.EmojiPickerContent
 import com.lorenzozemp.recur.ui.home.HomeScreen
+import com.lorenzozemp.recur.ui.paper.LabelMinWidth
 import com.lorenzozemp.recur.ui.paper.NavigationToolbar
 import com.lorenzozemp.recur.ui.paper.PaperScreen
 import com.lorenzozemp.recur.ui.paper.RecurTab
@@ -118,7 +122,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun RecurApp(viewModel: RecurViewModel) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val state by viewModel.contentState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(RecurTab.Home) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     // Starts closed, so finished payments stay out of the way until asked for.
@@ -132,13 +136,12 @@ fun RecurApp(viewModel: RecurViewModel) {
     }
 
     // Spending and Calendar have nothing to show, so deleting the last one returns to Home.
-    LaunchedEffect(state.isEmpty) {
+    SideEffect(state.isEmpty) {
         if (state.isEmpty && tab.needsSubscriptions) tab = RecurTab.Home
     }
 
-    FeedbackHaptics(viewModel)
-    UndoSnackbar(state, snackbars, viewModel)
-    TipSnackbar(snackbars, viewModel)
+    AppEvents(snackbars, viewModel)
+    UndoSnackbar(snackbars, viewModel)
 
     val selectTab: (RecurTab) -> Unit = {
         // Tapping Settings again, or leaving it, returns it to its first screen.
@@ -151,24 +154,25 @@ fun RecurApp(viewModel: RecurViewModel) {
 
     val glass = rememberGlassState()
     val topEdge = remember { TopEdgeState() }
+    val windowSize = LocalWindowInfo.current.containerDpSize
 
     CompositionLocalProvider(
         LocalContentColor provides MaterialTheme.colorScheme.onSurface,
         LocalGlassState provides glass,
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
             // Phones keep the pill centred. Tablets, unfolded phones and landscape
             // move it into a bottom corner, and stand it on end when on their side.
-            val layout = NavigationLayout.forWindow(maxWidth, maxHeight)
+            val layout = NavigationLayout.forWindow(windowSize.width, windowSize.height)
             val side = state.preferences.toolbarSide
             val upright = layout == NavigationLayout.VerticalCorner
             val onLeft = side == ToolbarSide.Left
 
             // Cutouts and a three-button navigation bar can sit down either side in landscape.
-            val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+            val sideInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
             val density = LocalDensity.current
             val direction = LocalLayoutDirection.current
-            val availableWidth = maxWidth - with(density) {
+            val availableWidth = windowSize.width - with(density) {
                 (sideInsets.getLeft(this, direction) + sideInsets.getRight(this, direction)).toDp()
             }
             val lane = if (upright) toolbarLaneInset(availableWidth) else 0.dp
@@ -239,6 +243,7 @@ fun RecurApp(viewModel: RecurViewModel) {
                 hasSubscriptions = !state.isEmpty,
                 layout = layout,
                 side = side,
+                showLabel = availableWidth >= LabelMinWidth,
                 modifier = Modifier
                     .align(
                         when {
@@ -256,8 +261,8 @@ fun RecurApp(viewModel: RecurViewModel) {
         }
     }
 
-    SheetHost(state, viewModel, onSaved = { tab = RecurTab.Home })
-    IssueDialog(state.issue, viewModel::dismissIssue)
+    SheetHost(viewModel, onSaved = { tab = RecurTab.Home })
+    IssueDialog(viewModel)
 }
 
 /** The current destination's screen. Shared by the phone and wide layouts. */
@@ -300,6 +305,8 @@ private fun TabContent(
                     state = state,
                     contentPadding = listPadding,
                     onOpen = viewModel::presentDetail,
+                    onEdit = viewModel::presentEdit,
+                    onDelete = viewModel::delete,
                 )
             }
             RecurTab.Settings -> SettingsDestination(
@@ -313,17 +320,20 @@ private fun TabContent(
             RecurTab.Calendar -> {
                 val listState = rememberLazyListState()
                 SideEffect { topEdge.follow(listState) }
-                CalendarScreen(
-                    listState = listState,
-                    state = state,
-                    contentPadding = listPadding,
-                    actions = CalendarActions(
+                val actions = remember(viewModel) {
+                    CalendarActions(
                         onMoveMonth = viewModel::moveCalendarMonth,
                         onSelectDate = viewModel::selectCalendarDate,
                         onMinimizedChange = viewModel::setCalendarMinimized,
                         onToday = viewModel::showCalendarToday,
                         onOpen = viewModel::presentDetail,
-                    ),
+                    )
+                }
+                CalendarScreen(
+                    listState = listState,
+                    state = state,
+                    contentPadding = listPadding,
+                    actions = actions,
                 )
             }
         }
@@ -380,27 +390,24 @@ private fun SettingsDestination(
     val saved = rememberSaveableStateHolder()
 
     // How far Privacy has shrunk under the finger, then how far it has left: each 0 to 1.
-    fun held() = ((1f - reveal.value) / PrivacyHeldShare).coerceIn(0f, 1f)
     fun leaving() = (1f - reveal.value / (1f - PrivacyHeldShare)).coerceIn(0f, 1f)
 
     Box(Modifier.fillMaxSize()) {
         if (settingsVisible) {
             saved.SaveableStateProvider("settings") {
                 val context = LocalContext.current
+                val hasHinge = remember(context) {
+                    context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+                }
                 val showToolbarSide = canChooseToolbarSide(
                     smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
-                    hasHinge = context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
+                    hasHinge = hasHinge,
                 )
                 val scroll = rememberScrollState()
                 SideEffect { if (!showPrivacy) topEdge.follow(scroll) }
-                SettingsScreen(
-                    scrollState = scroll,
-                    state = state,
-                    contentPadding = listPadding,
-                    showToolbarSide = showToolbarSide,
-                    // Dimmed while Privacy is over it, so the sheet on top stands out.
-                    modifier = Modifier.graphicsLayer { alpha = 0.5f + 0.5f * leaving() },
-                    actions = SettingsActions(
+                val currentOnShowPrivacy by rememberUpdatedState(onShowPrivacy)
+                val actions = remember(viewModel, isRtl) {
+                    SettingsActions(
                         onSortOrder = viewModel::setSortOrder,
                         onAppearance = viewModel::setAppearance,
                         onWallpaperColors = viewModel::setUseWallpaperColors,
@@ -411,9 +418,18 @@ private fun SettingsDestination(
                         onBuyBeer = viewModel::buyBeer,
                         onOpenPrivacy = {
                             exitDirection = if (isRtl) -1f else 1f
-                            onShowPrivacy(true)
+                            currentOnShowPrivacy(true)
                         },
-                    ),
+                    )
+                }
+                SettingsScreen(
+                    scrollState = scroll,
+                    state = state,
+                    contentPadding = listPadding,
+                    showToolbarSide = showToolbarSide,
+                    // Dimmed while Privacy is over it, so the sheet on top stands out.
+                    modifier = Modifier.graphicsLayer { alpha = 0.5f + 0.5f * leaving() },
+                    actions = actions,
                 )
             }
         }
@@ -422,24 +438,39 @@ private fun SettingsDestination(
                 showTexture = !state.preferences.useWallpaperColors,
                 modifier = Modifier
                     .graphicsLayer {
-                        val scale = 1f - 0.1f * held()
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = exitDirection * (held() * 48.dp.toPx() + leaving() * 72.dp.toPx())
-                        alpha = 1f - leaving()
-                        shape = RoundedCornerShape(RecurDimens.radiusSheet * held())
-                        clip = true
+                        val r = reveal.value
+                        val h = ((1f - r) / PrivacyHeldShare).coerceIn(0f, 1f)
+                        val l = (1f - r / (1f - PrivacyHeldShare)).coerceIn(0f, 1f)
+                        if (h > 0f || l > 0f) {
+                            val scale = 1f - 0.1f * h
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = exitDirection * (h * 48.dp.toPx() + l * 72.dp.toPx())
+                            alpha = 1f - l
+                        }
+                        if (h > 0f) {
+                            shape = RoundedCornerShape(RecurDimens.radiusSheet * h)
+                            clip = true
+                        } else {
+                            clip = false
+                        }
                     }
-                    .drawWithContent {
-                        drawContent()
-                        // Paper on paper has no edge of its own, so the lifted sheet gets a hairline.
-                        val corner = (RecurDimens.radiusSheet * held()).toPx()
-                        drawRoundRect(
-                            color = outline,
-                            alpha = held(),
-                            cornerRadius = CornerRadius(corner),
-                            style = Stroke(2.dp.toPx()),
-                        )
+                    .drawWithCache {
+                        val stroke = Stroke(2.dp.toPx())
+                        onDrawWithContent {
+                            drawContent()
+                            val h = ((1f - reveal.value) / PrivacyHeldShare).coerceIn(0f, 1f)
+                            if (h > 0f) {
+                                // Paper on paper has no edge of its own, so the lifted sheet gets a hairline.
+                                val corner = (RecurDimens.radiusSheet * h).toPx()
+                                drawRoundRect(
+                                    color = outline,
+                                    alpha = h,
+                                    cornerRadius = CornerRadius(corner),
+                                    style = stroke,
+                                )
+                            }
+                        }
                     },
             ) {
                 val scroll = rememberScrollState()
@@ -460,50 +491,51 @@ private fun SettingsDestination(
 /** The share of the Privacy transition the back swipe drives; the rest plays on release. */
 private const val PrivacyHeldShare = 0.6f
 
-/** Plays the haptic for each confirm or reject the view model reports. */
+/** Plays haptics and shows tip snackbars from the view model in a single effect. */
 @Composable
-private fun FeedbackHaptics(viewModel: RecurViewModel) {
-    val haptics = LocalHapticFeedback.current
+private fun AppEvents(snackbars: SnackbarHostState, viewModel: RecurViewModel) {
+    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
+    val currentSnackbars by rememberUpdatedState(snackbars)
+    val thanks by rememberUpdatedState(stringResource(R.string.tip_thanks))
+    val pending by rememberUpdatedState(stringResource(R.string.tip_pending))
     LaunchedEffect(viewModel) {
-        viewModel.feedback.collect { feedback ->
-            haptics.performHapticFeedback(
-                when (feedback) {
-                    RecurFeedback.Confirm -> HapticFeedbackType.Confirm
-                    RecurFeedback.Reject -> HapticFeedbackType.Reject
-                }
-            )
+        launch {
+            viewModel.feedback.collect { feedback ->
+                haptics.performHapticFeedback(
+                    when (feedback) {
+                        RecurFeedback.Confirm -> HapticFeedbackType.Confirm
+                        RecurFeedback.Reject -> HapticFeedbackType.Reject
+                    }
+                )
+            }
+        }
+        launch {
+            viewModel.tipMessages.collect { tip ->
+                currentSnackbars.showSnackbar(
+                    when (tip) {
+                        TipEvent.Thanks -> thanks
+                        TipEvent.Pending -> pending
+                    }
+                )
+            }
         }
     }
 }
 
 /** Shows "Netflix deleted" with Undo while the view model holds a deleted subscription. */
 @Composable
-private fun UndoSnackbar(state: RecurUiState, snackbars: SnackbarHostState, viewModel: RecurViewModel) {
-    val deleted = state.pendingUndo ?: return
-    val message = stringResource(R.string.subscription_deleted, deleted.name)
+private fun UndoSnackbar(snackbars: SnackbarHostState, viewModel: RecurViewModel) {
+    val deleted by viewModel.pendingUndoState.collectAsStateWithLifecycle()
+    val deletedItem = deleted ?: return
+    val message = stringResource(R.string.subscription_deleted, deletedItem.name)
     val undo = stringResource(R.string.action_undo)
-    LaunchedEffect(deleted.id) {
+    LaunchedEffect(deletedItem.id) {
         val result = snackbars.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.undoExpired()
     }
 }
 
-/** Thanks the person for a beer. Each purchase is told once, so it is collected rather than held in state. */
-@Composable
-private fun TipSnackbar(snackbars: SnackbarHostState, viewModel: RecurViewModel) {
-    val thanks = stringResource(R.string.tip_thanks)
-    val pending = stringResource(R.string.tip_pending)
-    LaunchedEffect(viewModel) {
-        viewModel.tipMessages.collect { tip ->
-            snackbars.showSnackbar(
-                when (tip) {
-                    TipEvent.Thanks -> thanks
-                    TipEvent.Pending -> pending
-                }
-            )
-        }
-    }
-}
+private val PaperSheetShape = RoundedCornerShape(topStart = RecurDimens.radiusSheet, topEnd = RecurDimens.radiusSheet)
 
 /**
  * A bottom sheet with the app's corners and drag handle.
@@ -526,13 +558,17 @@ internal fun PaperSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val insets = BottomSheetDefaults.modalWindowInsets
-    val shape = RoundedCornerShape(topStart = RecurDimens.radiusSheet, topEnd = RecurDimens.radiusSheet)
-    val hairline = GlassDefaults.style(opaque = true)
+    val sheetModifier = if (fullHeight) {
+        Modifier
+    } else {
+        val hairline = GlassDefaults.style(opaque = true)
+        Modifier.clip(PaperSheetShape).glassHairline(PaperSheetShape, hairline.hairlineColor, GlassRim.Top)
+    }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = if (fullHeight) Modifier else Modifier.clip(shape).glassHairline(shape, hairline.hairlineColor, GlassRim.Top),
+        modifier = sheetModifier,
         sheetState = sheetState,
-        shape = shape,
+        shape = PaperSheetShape,
         containerColor = containerColor,
         scrimColor = BackdropDefaults.dim(),
         // Material's own handle slot adds a square press ripple and a "Drag
@@ -550,6 +586,32 @@ internal fun PaperSheet(
     }
 }
 
+private class ClosingFlag(var value: Boolean = false)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetCloseEffect(
+    isClosed: Boolean,
+    latestSheetState: State<SheetState?>,
+    sheetState: androidx.compose.material3.SheetState,
+    onClearClosing: () -> Unit,
+) {
+    val wasClosing = remember { ClosingFlag() }
+    LaunchedEffect(isClosed) {
+        if (isClosed) {
+            wasClosing.value = true
+            try {
+                if (sheetState.isVisible) sheetState.hide()
+            } finally {
+                if (latestSheetState.value == null) onClearClosing()
+            }
+        } else if (wasClosing.value) {
+            wasClosing.value = false
+            sheetState.expand()
+        }
+    }
+}
+
 /**
  * Presents the detail sheet or the editor from the view model's sheet state.
  *
@@ -558,34 +620,32 @@ internal fun PaperSheet(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: () -> Unit) {
+private fun SheetHost(viewModel: RecurViewModel, onSaved: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
     // Keep the last sheet mounted while it slides away, so Close, Save and Delete animate cleanly.
-    var rendered by remember { mutableStateOf<SheetState?>(null) }
-    if (state.sheet != null) rendered = state.sheet
-    val sheet = rendered ?: return
-    val latestSheet by rememberUpdatedState(state.sheet)
+    var closingSheet by remember { mutableStateOf<SheetState?>(null) }
+    val currentSheet = state.sheet
+    SideEffect(currentSheet) {
+        if (currentSheet != null) {
+            closingSheet = currentSheet
+        }
+    }
+    val sheet = currentSheet ?: closingSheet ?: return
+    val latestSheetState = rememberUpdatedState(currentSheet)
 
     when (sheet) {
         is SheetState.Detail -> {
             val sheetState = rememberFullHeightSheetState()
-            var wasClosing by remember { mutableStateOf(false) }
-            LaunchedEffect(state.sheet == null) {
-                if (state.sheet == null) {
-                    wasClosing = true
-                    try {
-                        if (sheetState.isVisible) sheetState.hide()
-                    } finally {
-                        if (latestSheet == null) rendered = null
-                    }
-                } else if (wasClosing) {
-                    wasClosing = false
-                    sheetState.expand()
-                }
-            }
+            SheetCloseEffect(
+                isClosed = currentSheet == null,
+                latestSheetState = latestSheetState,
+                sheetState = sheetState,
+                onClearClosing = { closingSheet = null },
+            )
             PaperSheet(
                 onDismissRequest = {
-                    rendered = null
+                    closingSheet = null
                     viewModel.dismissSheet()
                 },
                 sheetState = sheetState,
@@ -608,36 +668,50 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
             var isPickingEmoji by rememberSaveable { mutableStateOf(false) }
             // Swiping down, the back gesture and the close button all come
             // here, so unsaved typing is never lost without being asked.
-            val requestClose = { if (editor.hasUnsavedChanges) askToDiscard = true else viewModel.dismissSheet() }
+            val currentEditor by rememberUpdatedState(editor)
+            val currentOnSaved by rememberUpdatedState(onSaved)
+            val requestClose = remember(viewModel) {
+                { if (currentEditor.hasUnsavedChanges) askToDiscard = true else viewModel.dismissSheet() }
+            }
             val unsaved by rememberUpdatedState(editor.hasUnsavedChanges)
             val sheetState = rememberFullHeightSheetState { target ->
                 val closing = target == SheetValue.Hidden
-                val blocked = closing && unsaved && latestSheet != null
+                val blocked = closing && unsaved && latestSheetState.value != null
                 if (blocked) askToDiscard = true
                 !blocked
             }
-            var wasClosing by remember { mutableStateOf(false) }
-            LaunchedEffect(state.sheet == null) {
-                if (state.sheet == null) {
-                    wasClosing = true
-                    try {
-                        if (sheetState.isVisible) sheetState.hide()
-                    } finally {
-                        if (latestSheet == null) rendered = null
-                    }
-                } else if (wasClosing) {
-                    wasClosing = false
-                    sheetState.expand()
-                }
+            SheetCloseEffect(
+                isClosed = currentSheet == null,
+                latestSheetState = latestSheetState,
+                sheetState = sheetState,
+                onClearClosing = { closingSheet = null },
+            )
+            val actions = remember(viewModel) {
+                EditorActions(
+                    onClose = requestClose,
+                    onSave = {
+                        // A new subscription lands on Home once the save succeeds.
+                        viewModel.saveEditor(onSaved = { if (currentEditor.isNew) currentOnSaved() })
+                    },
+                    onDelete = { currentEditor.editingId?.let(viewModel::delete) },
+                    onChangeEmoji = { isPickingEmoji = true },
+                    onName = viewModel::setDraftName,
+                    onPrice = viewModel::setDraftPrice,
+                    onStartDate = viewModel::setDraftStartDate,
+                    onEndDate = viewModel::setDraftEndDate,
+                    onFrequency = viewModel::setDraftFrequency,
+                    onReminderTiming = viewModel::setDraftReminderTiming,
+                    onReminderTime = viewModel::setDraftReminderTime,
+                )
             }
 
             PaperSheet(
                 onDismissRequest = {
                     when {
-                        latestSheet == null -> rendered = null
+                        latestSheetState.value == null -> closingSheet = null
                         editor.hasUnsavedChanges -> askToDiscard = true
                         else -> {
-                            rendered = null
+                            closingSheet = null
                             viewModel.dismissSheet()
                         }
                     }
@@ -651,22 +725,7 @@ private fun SheetHost(state: RecurUiState, viewModel: RecurViewModel, onSaved: (
                     editor = editor,
                     state = state,
                     heroMorphing = !isPickingEmoji,
-                    actions = EditorActions(
-                        onClose = requestClose,
-                        onSave = {
-                            // A new subscription lands on Home once the save succeeds.
-                            viewModel.saveEditor(onSaved = { if (editor.isNew) onSaved() })
-                        },
-                        onDelete = { editor.editingId?.let(viewModel::delete) },
-                        onChangeEmoji = { isPickingEmoji = true },
-                        onName = viewModel::setDraftName,
-                        onPrice = viewModel::setDraftPrice,
-                        onStartDate = viewModel::setDraftStartDate,
-                        onEndDate = viewModel::setDraftEndDate,
-                        onFrequency = viewModel::setDraftFrequency,
-                        onReminderTiming = viewModel::setDraftReminderTiming,
-                        onReminderTime = viewModel::setDraftReminderTime,
-                    ),
+                    actions = actions,
                 )
             }
 
@@ -715,10 +774,11 @@ private fun rememberFullHeightSheetState(confirmChange: (SheetValue) -> Boolean 
     rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded), confirmChange)
 
 @Composable
-private fun IssueDialog(issue: RecurIssue?, onDismiss: () -> Unit) {
-    if (issue == null) return
+private fun IssueDialog(viewModel: RecurViewModel) {
+    val issue by viewModel.issueState.collectAsStateWithLifecycle()
+    val currentIssue = issue ?: return
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = viewModel::dismissIssue,
         title = {
             BlurBehindWindow(windowDim = BackdropDefaults.windowDimAmount())
             Text(stringResource(R.string.issue_title))
@@ -726,7 +786,7 @@ private fun IssueDialog(issue: RecurIssue?, onDismiss: () -> Unit) {
         text = {
             Text(
                 stringResource(
-                    when (issue) {
+                    when (currentIssue) {
                         RecurIssue.SaveFailed -> R.string.issue_save_failed
                         RecurIssue.DeleteFailed -> R.string.issue_delete_failed
                         RecurIssue.ReminderFailed -> R.string.issue_reminder_failed
@@ -734,6 +794,6 @@ private fun IssueDialog(issue: RecurIssue?, onDismiss: () -> Unit) {
                 )
             )
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+        confirmButton = { TextButton(onClick = viewModel::dismissIssue) { Text(stringResource(R.string.action_ok)) } },
     )
 }

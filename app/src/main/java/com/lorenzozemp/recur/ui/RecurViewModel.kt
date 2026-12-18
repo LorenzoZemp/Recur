@@ -10,19 +10,27 @@ import com.lorenzozemp.recur.data.AppAppearance
 import com.lorenzozemp.recur.data.AppEnvironment
 import com.lorenzozemp.recur.data.EnvironmentSource
 import com.lorenzozemp.recur.data.PreferencesStore
-import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.data.SubscriptionRepository
+import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.data.UserPreferences
 import com.lorenzozemp.recur.domain.BillingAnalytics
+import com.lorenzozemp.recur.domain.BillingSchedule
+import com.lorenzozemp.recur.domain.BillingSnapshot
 import com.lorenzozemp.recur.domain.CalendarBilling
+import com.lorenzozemp.recur.domain.CalendarMonthSnapshot
+import com.lorenzozemp.recur.domain.MoneyFormatter
 import com.lorenzozemp.recur.domain.NameOrdering
 import com.lorenzozemp.recur.domain.PaymentFrequency
+import com.lorenzozemp.recur.domain.RemainingMonthSummary
 import com.lorenzozemp.recur.domain.ReminderTime
 import com.lorenzozemp.recur.domain.RenewalReminderTiming
 import com.lorenzozemp.recur.domain.Subscription
 import com.lorenzozemp.recur.domain.SubscriptionDraft
 import com.lorenzozemp.recur.domain.SubscriptionSortOrder
 import com.lorenzozemp.recur.reminders.ReminderScheduling
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -30,14 +38,20 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -54,6 +68,8 @@ class RecurViewModel(
     private val reminders: ReminderScheduling,
     private val tipJar: TipJar,
     private val savedState: SavedStateHandle,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) : ViewModel() {
 
     /** State that belongs to this session rather than to the saved data. */
@@ -78,7 +94,47 @@ class RecurViewModel(
         data class Editor(val editor: EditorState) : SheetRoute
     }
 
+    private data class CoreParams(
+        val subscriptions: List<Subscription>,
+        val sortOrder: SubscriptionSortOrder,
+        val today: LocalDate,
+        val locale: Locale,
+    )
+
+    private data class CoreData(
+        val subscriptions: List<Subscription>,
+        val billing: BillingSnapshot,
+        val activeSubscriptions: List<Subscription>,
+        val endedSubscriptions: List<Subscription>,
+        val nextPaymentById: Map<UUID, LocalDate?>,
+        val subscriptionsById: Map<UUID, Subscription>,
+    )
+
+    private data class CalendarParams(
+        val subscriptions: List<Subscription>,
+        val today: LocalDate,
+        val firstDayOfWeek: DayOfWeek,
+        val locale: Locale,
+        val month: YearMonth,
+    )
+
+    private data class ContentSession(
+        val followsToday: Boolean,
+        val browsedMonth: YearMonth?,
+        val browsedSelection: LocalDate?,
+        val isCalendarMinimized: Boolean,
+        val pendingReminderIntent: Boolean?,
+        val offerSystemSettings: Boolean,
+    )
+
+    private data class OverlaySession(
+        val sheet: SheetRoute?,
+        val pendingUndo: Subscription?,
+        val issue: RecurIssue?,
+    )
+
     private val session = MutableStateFlow(restoreSession())
+    private var lastSavedSession: Session? = null
     private val feedbackEvents = MutableSharedFlow<RecurFeedback>(extraBufferCapacity = 8)
 
     /** Haptic moments. Collected at the app root so a closing sheet can't cancel them. */
@@ -95,22 +151,208 @@ class RecurViewModel(
     private val reminderMutex = Mutex()
     private var reminderToggleRevision = 0
 
-    val state: StateFlow<RecurUiState> = combine(
+    private val initialEnvironment: AppEnvironment = environmentSource.environment.value
+    private val initialContentState: RecurUiState = run {
+        val initialMonth = YearMonth.from(initialEnvironment.today)
+        val initialPrefs = UserPreferences()
+        RecurUiState(
+            isLoaded = false,
+            environment = initialEnvironment,
+            preferences = initialPrefs,
+            subscriptions = emptyList(),
+            billing = BillingSnapshot(
+                normalizedMonthlySpend = 0.0,
+                annualizedSpend = 0.0,
+                perDayCost = 0.0,
+                spendingContributions = emptyList(),
+                upcomingContributions = emptyList(),
+                paidSoFarById = emptyMap(),
+                remainingMonth = RemainingMonthSummary(
+                    throughDate = initialMonth.atEndOfMonth(),
+                    total = 0.0,
+                    paymentCount = 0,
+                ),
+                nextPaidSubscriptionId = null,
+            ),
+            calendar = CalendarUiState(
+                snapshot = CalendarMonthSnapshot(
+                    month = initialMonth,
+                    weekdaySymbols = emptyList(),
+                    days = emptyList(),
+                    paymentCount = 0,
+                    total = 0.0,
+                ),
+                selectedDate = null,
+                isMinimized = session.value.isCalendarMinimized,
+            ),
+            sheet = null,
+            pendingUndo = null,
+            issue = null,
+            reminders = ReminderUiState(),
+            tipPrice = tipJar.price.value,
+            money = MoneyFormatter.forLocaleAndCode(initialEnvironment.locale, initialPrefs.currencyCode),
+            activeSubscriptions = emptyList(),
+            endedSubscriptions = emptyList(),
+            nextPaymentById = emptyMap(),
+            subscriptionsById = emptyMap(),
+        )
+    }
+
+    private val coreFlow: Flow<CoreData> = combine(
         repository.subscriptions,
-        preferences.preferences,
+        preferences.preferences.map { it.sortOrder }.distinctUntilChanged(),
+        environmentSource.environment.map { it.today to it.locale }.distinctUntilChanged(),
+    ) { subscriptions, sortOrder, (today, locale) ->
+        CoreParams(subscriptions, sortOrder, today, locale)
+    }.distinctUntilChanged().map { params ->
+        val names = NameOrdering.forLocale(params.locale)
+        val billing = BillingAnalytics(params.today, names).snapshot(params.subscriptions)
+        val nextPaymentById = HashMap<UUID, LocalDate?>(params.subscriptions.size)
+        for (sub in params.subscriptions) {
+            if (!nextPaymentById.containsKey(sub.id)) {
+                nextPaymentById[sub.id] = BillingSchedule.nextPaymentDate(
+                    sub.startDate,
+                    sub.frequency,
+                    params.today,
+                    sub.endDate,
+                )
+            }
+        }
+        val sorted = params.sortOrder.sorted(params.subscriptions, params.today, names, nextPaymentById)
+        val active = ArrayList<Subscription>(sorted.size)
+        val ended = ArrayList<Subscription>()
+        val byId = HashMap<UUID, Subscription>(sorted.size)
+        for (sub in sorted) {
+            byId.putIfAbsent(sub.id, sub)
+            if (nextPaymentById[sub.id] != null) active += sub else ended += sub
+        }
+        CoreData(
+            subscriptions = sorted,
+            billing = billing,
+            activeSubscriptions = active,
+            endedSubscriptions = ended,
+            nextPaymentById = nextPaymentById,
+            subscriptionsById = byId,
+        )
+    }.flowOn(computeDispatcher)
+
+    private val calendarMonthFlow: Flow<CalendarMonthSnapshot> = combine(
+        repository.subscriptions,
         environmentSource.environment,
-        session,
-        tipJar.price,
-    ) { subscriptions, preferences, environment, session, tipPrice ->
-        buildState(subscriptions, preferences, environment, session, tipPrice, isLoaded = true)
-    }.stateIn(
+        session.map { it.followsToday to it.browsedMonth }.distinctUntilChanged(),
+    ) { subscriptions, env, (followsToday, browsedMonth) ->
+        val month = if (followsToday) YearMonth.from(env.today) else browsedMonth ?: YearMonth.from(env.today)
+        CalendarParams(subscriptions, env.today, env.firstDayOfWeek, env.locale, month)
+    }.distinctUntilChanged().map { params ->
+        CalendarBilling(params.today, params.firstDayOfWeek, params.locale, NameOrdering.forLocale(params.locale))
+            .snapshot(params.subscriptions, params.month)
+    }.flowOn(computeDispatcher)
+
+    private val moneyFlow: Flow<MoneyFormatter> = combine(
+        environmentSource.environment.map { it.locale }.distinctUntilChanged(),
+        preferences.preferences.map { it.currencyCode }.distinctUntilChanged(),
+    ) { locale, code ->
+        MoneyFormatter.forLocaleAndCode(locale, code)
+    }.distinctUntilChanged().flowOn(computeDispatcher)
+
+    private val contentSessionFlow: Flow<ContentSession> = session.map {
+        ContentSession(
+            followsToday = it.followsToday,
+            browsedMonth = it.browsedMonth,
+            browsedSelection = it.browsedSelection,
+            isCalendarMinimized = it.isCalendarMinimized,
+            pendingReminderIntent = it.pendingReminderIntent,
+            offerSystemSettings = it.offerSystemSettings,
+        )
+    }.distinctUntilChanged()
+
+    private val overlaySessionFlow: Flow<OverlaySession> = session.map {
+        OverlaySession(it.sheet, it.pendingUndo, it.issue)
+    }.distinctUntilChanged()
+
+    /** Core content state without sheet, pending-undo, or issue overlays. */
+    val contentState: StateFlow<RecurUiState> = combine(
+        coreFlow,
+        calendarMonthFlow,
+        moneyFlow,
+        combine(preferences.preferences, environmentSource.environment, ::Pair),
+        combine(contentSessionFlow, tipJar.price, ::Pair),
+    ) { core, calendarSnapshot, money, (prefs, env), (contentSession, tipPrice) ->
+        val month = calendarSnapshot.month
+        val selection = if (contentSession.followsToday) env.today else contentSession.browsedSelection
+        RecurUiState(
+            isLoaded = true,
+            environment = env,
+            preferences = prefs,
+            subscriptions = core.subscriptions,
+            billing = core.billing,
+            calendar = CalendarUiState(
+                snapshot = calendarSnapshot,
+                selectedDate = selection?.takeIf { YearMonth.from(it) == month },
+                isMinimized = contentSession.isCalendarMinimized,
+            ),
+            sheet = null,
+            pendingUndo = null,
+            issue = null,
+            reminders = ReminderUiState(
+                isOn = contentSession.pendingReminderIntent ?: prefs.remindersEnabled,
+                isChanging = contentSession.pendingReminderIntent != null,
+                offerSystemSettings = contentSession.offerSystemSettings,
+            ),
+            tipPrice = tipPrice,
+            money = money,
+            activeSubscriptions = core.activeSubscriptions,
+            endedSubscriptions = core.endedSubscriptions,
+            nextPaymentById = core.nextPaymentById,
+            subscriptionsById = core.subscriptionsById,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, initialContentState)
+
+    val state: StateFlow<RecurUiState> = combine(
+        contentState,
+        overlaySessionFlow,
+    ) { content, overlay ->
+        val sheet = when (val route = overlay.sheet) {
+            // A detail sheet whose subscription was deleted elsewhere simply closes.
+            is SheetRoute.Detail -> content.subscription(route.id)?.let(SheetState::Detail)
+            is SheetRoute.Editor -> SheetState.Editor(route.editor)
+            null -> null
+        }
+        if (sheet == content.sheet && overlay.pendingUndo == content.pendingUndo && overlay.issue == content.issue) {
+            content
+        } else {
+            content.copy(
+                sheet = sheet,
+                pendingUndo = overlay.pendingUndo,
+                issue = overlay.issue,
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, initialContentState)
+
+    val themeState: StateFlow<ThemeUiState> = combine(
+        contentState.map { it.isLoaded }.distinctUntilChanged(),
+        preferences.preferences.map { it.appearance to it.useWallpaperColors }.distinctUntilChanged(),
+    ) { isLoaded, (appearance, useWallpaperColors) ->
+        ThemeUiState(
+            isLoaded = isLoaded,
+            appearance = appearance,
+            useWallpaperColors = useWallpaperColors,
+        )
+    }.distinctUntilChanged().stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
-        buildState(
-            emptyList(), UserPreferences(), environmentSource.environment.value, session.value,
-            tipJar.price.value, isLoaded = false,
-        ),
+        ThemeUiState(isLoaded = false, appearance = AppAppearance.System, useWallpaperColors = false),
     )
+
+    val pendingUndoState: StateFlow<Subscription?> = session
+        .map { it.pendingUndo }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, session.value.pendingUndo)
+
+    val issueState: StateFlow<RecurIssue?> = session
+        .map { it.issue }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, session.value.issue)
 
     init {
         // Keep the saved copy current, so the open sheet, a half-typed draft and
@@ -122,50 +364,6 @@ class RecurViewModel(
                 if (event == TipEvent.Thanks) feedbackEvents.tryEmit(RecurFeedback.Confirm)
             }
         }
-    }
-
-    private fun buildState(
-        subscriptions: List<Subscription>,
-        preferences: UserPreferences,
-        environment: AppEnvironment,
-        session: Session,
-        tipPrice: String?,
-        isLoaded: Boolean,
-    ): RecurUiState {
-        val names = NameOrdering(environment.locale)
-        val today = environment.today
-        val month = if (session.followsToday) YearMonth.from(today) else session.browsedMonth ?: YearMonth.from(today)
-        val selection = if (session.followsToday) today else session.browsedSelection
-
-        val sheet = when (val route = session.sheet) {
-            // A detail sheet whose subscription was deleted elsewhere simply closes.
-            is SheetRoute.Detail -> subscriptions.firstOrNull { it.id == route.id }?.let(SheetState::Detail)
-            is SheetRoute.Editor -> SheetState.Editor(route.editor)
-            null -> null
-        }
-
-        return RecurUiState(
-            isLoaded = isLoaded,
-            environment = environment,
-            preferences = preferences,
-            subscriptions = subscriptions.sortedWith(preferences.sortOrder.comparator(today, names)),
-            billing = BillingAnalytics(today, names).snapshot(subscriptions),
-            calendar = CalendarUiState(
-                snapshot = CalendarBilling(today, environment.firstDayOfWeek, environment.locale, names)
-                    .snapshot(subscriptions, month),
-                selectedDate = selection?.takeIf { YearMonth.from(it) == month },
-                isMinimized = session.isCalendarMinimized,
-            ),
-            sheet = sheet,
-            pendingUndo = session.pendingUndo,
-            issue = session.issue,
-            reminders = ReminderUiState(
-                isOn = session.pendingReminderIntent ?: preferences.remindersEnabled,
-                isChanging = session.pendingReminderIntent != null,
-                offerSystemSettings = session.offerSystemSettings,
-            ),
-            tipPrice = tipPrice,
-        )
     }
 
     // region Lifecycle
@@ -181,7 +379,7 @@ class RecurViewModel(
         tipJar.refresh()
         viewModelScope.launch {
             val stored = preferences.preferences.first()
-            if (stored.remindersEnabled && !reminders.canPostReminders()) {
+            if (stored.remindersEnabled && !withContext(ioDispatcher) { reminders.canPostReminders() }) {
                 // The person switched notifications off themselves, so follow
                 // quietly: the Settings switch already shows the result.
                 preferences.setRemindersEnabled(false)
@@ -404,12 +602,14 @@ class RecurViewModel(
         val revision = ++reminderToggleRevision
         session.update { it.copy(pendingReminderIntent = enabled, offerSystemSettings = false) }
         viewModelScope.launch {
-            val allowed = !enabled || (permissionGranted && reminders.canPostReminders())
+            val allowed = !enabled || (permissionGranted && withContext(ioDispatcher) { reminders.canPostReminders() })
             val result = runCatching {
                 reminderMutex.withLock {
-                    reminders.reconcile(repository.all(), enabled && allowed)
+                    val active = enabled && allowed
+                    val subscriptions = if (active) repository.all() else emptyList()
+                    reminders.reconcile(subscriptions, active)
                     // Stored in the same turn as the alarm, so the two always agree.
-                    preferences.setRemindersEnabled(enabled && allowed)
+                    preferences.setRemindersEnabled(active)
                 }
             }
             // A newer tap on the switch owns the outcome now.
@@ -442,7 +642,9 @@ class RecurViewModel(
         runCatching {
             reminderMutex.withLock {
                 val enabled = preferences.preferences.first().remindersEnabled
-                reminders.reconcile(repository.all(), enabled && reminders.canPostReminders())
+                val allowed = enabled && withContext(ioDispatcher) { reminders.canPostReminders() }
+                val subscriptions = if (allowed) repository.all() else emptyList()
+                reminders.reconcile(subscriptions, allowed)
             }
         }.onFailure { reportIssue(RecurIssue.ReminderFailed) }
     }
@@ -450,24 +652,47 @@ class RecurViewModel(
     // region Saved state
 
     private fun saveSession(session: Session) {
-        savedState[KEY_FOLLOWS_TODAY] = session.followsToday
-        savedState[KEY_MONTH] = session.browsedMonth?.toString()
-        savedState[KEY_SELECTION] = session.browsedSelection?.toEpochDay()
-        savedState[KEY_MINIMIZED] = session.isCalendarMinimized
-        when (val sheet = session.sheet) {
-            is SheetRoute.Detail -> {
-                savedState[KEY_SHEET] = SHEET_DETAIL
-                savedState[KEY_SHEET_ID] = sheet.id.toString()
-            }
-            is SheetRoute.Editor -> {
-                savedState[KEY_SHEET] = SHEET_EDITOR
-                savedState[KEY_SHEET_ID] = sheet.editor.editingId?.toString()
-                savedState[KEY_DRAFT] = sheet.editor.draft.toSavedList()
-                savedState[KEY_INITIAL_DRAFT] = sheet.editor.initialDraft.toSavedList()
-                savedState[KEY_SHOW_ERRORS] = sheet.editor.showErrors
-            }
-            null -> savedState[KEY_SHEET] = null
+        val prev = lastSavedSession
+        if (prev == null || prev.followsToday != session.followsToday) {
+            savedState[KEY_FOLLOWS_TODAY] = session.followsToday
         }
+        if (prev == null || prev.browsedMonth != session.browsedMonth) {
+            savedState[KEY_MONTH] = session.browsedMonth?.toString()
+        }
+        if (prev == null || prev.browsedSelection != session.browsedSelection) {
+            savedState[KEY_SELECTION] = session.browsedSelection?.toEpochDay()
+        }
+        if (prev == null || prev.isCalendarMinimized != session.isCalendarMinimized) {
+            savedState[KEY_MINIMIZED] = session.isCalendarMinimized
+        }
+        if (prev == null || prev.sheet != session.sheet) {
+            val prevSheet = prev?.sheet
+            when (val sheet = session.sheet) {
+                is SheetRoute.Detail -> {
+                    if (prevSheet !is SheetRoute.Detail) savedState[KEY_SHEET] = SHEET_DETAIL
+                    if (prevSheet !is SheetRoute.Detail || prevSheet.id != sheet.id) {
+                        savedState[KEY_SHEET_ID] = sheet.id.toString()
+                    }
+                }
+                is SheetRoute.Editor -> {
+                    if (prevSheet !is SheetRoute.Editor) savedState[KEY_SHEET] = SHEET_EDITOR
+                    if (prevSheet !is SheetRoute.Editor || prevSheet.editor.editingId != sheet.editor.editingId) {
+                        savedState[KEY_SHEET_ID] = sheet.editor.editingId?.toString()
+                    }
+                    if (prevSheet !is SheetRoute.Editor || prevSheet.editor.draft != sheet.editor.draft) {
+                        savedState[KEY_DRAFT] = sheet.editor.draft.toSavedList()
+                    }
+                    if (prevSheet !is SheetRoute.Editor || prevSheet.editor.initialDraft != sheet.editor.initialDraft) {
+                        savedState[KEY_INITIAL_DRAFT] = sheet.editor.initialDraft.toSavedList()
+                    }
+                    if (prevSheet !is SheetRoute.Editor || prevSheet.editor.showErrors != sheet.editor.showErrors) {
+                        savedState[KEY_SHOW_ERRORS] = sheet.editor.showErrors
+                    }
+                }
+                null -> savedState[KEY_SHEET] = null
+            }
+        }
+        lastSavedSession = session
     }
 
     private fun restoreSession(): Session {

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.work.Configuration
 import com.lorenzozemp.recur.billing.PlayTipJar
 import com.lorenzozemp.recur.billing.TipJar
 import com.lorenzozemp.recur.data.DataStorePreferencesStore
@@ -24,6 +25,7 @@ import com.lorenzozemp.recur.reminders.ReminderScheduling
 import com.lorenzozemp.recur.ui.RecurViewModel
 import com.lorenzozemp.recur.widget.RecurWidgets
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 
 /**
@@ -58,13 +60,24 @@ class AppContainer(context: Context) {
 
     val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {
         initializer {
-            RecurViewModel(repository, preferences, environment, reminders, tipJar, createSavedStateHandle())
+            RecurViewModel(
+                repository = repository,
+                preferences = preferences,
+                environmentSource = environment,
+                reminders = reminders,
+                tipJar = tipJar,
+                savedState = createSavedStateHandle(),
+                computeDispatcher = Dispatchers.Default,
+                ioDispatcher = Dispatchers.IO,
+            )
         }
     }
 }
 
-class RecurApplication : Application() {
+class RecurApplication : Application(), Configuration.Provider {
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun getWorkManagerConfiguration(): Configuration = Configuration.Builder().build()
 
     override fun onCreate() {
         super.onCreate()
