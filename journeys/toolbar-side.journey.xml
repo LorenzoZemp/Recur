@@ -13,7 +13,7 @@
      <action>Tap the Home icon at the top of the toolbar</action>
      <action>Verify that the toolbar is a vertical pill in the bottom left corner with the add button below it, and that no subscription row is covered by it</action>
      <action>Rotate the device to portrait</action>
-     <action>Verify that the toolbar is a horizontal pill on the left side of the bottom of the screen, with the add button at its left end in the bottom left corner</action>
+     <action>Verify that the toolbar stays a vertical pill in the bottom left corner with the add button below it, and that no subscription row is covered by it</action>
      <action>Rotate the device back to landscape</action>
      <action>Tap the Settings icon at the bottom of the toolbar</action>
      <action>Tap "Right"</action>

@@ -73,7 +73,6 @@ import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -125,9 +124,8 @@ enum class RecurTab(
  * button docked to it. It never hides on scroll because it is the only way
  * between screens.
  *
- * On phones it lies centred along the bottom. On wide screens [layout] moves
- * it into the bottom corner on [side]: still lying down with its label when
- * the window is upright, stood on end with icons only when it is on its side.
+ * On phones it lies centred along the bottom. On wide screens [layout] stands
+ * it on end in the bottom corner on [side], icons only.
  */
 @Composable
 fun NavigationToolbar(
@@ -155,16 +153,8 @@ fun NavigationToolbar(
             onAdd = onAdd,
             hasSubscriptions = hasSubscriptions,
             showLabel = showLabel,
-            addFirst = false,
             modifier = modifier,
         )
-        NavigationLayout.HorizontalCorner -> {
-            // The add button takes the corner. Left is a side of the screen, so in a
-            // right-to-left language the corner on the left is the end of the row.
-            val leftIsStart = LocalLayoutDirection.current == LayoutDirection.Ltr
-            val addFirst = (side == ToolbarSide.Left) == leftIsStart
-            HorizontalToolbar(selected, select, onAdd, hasSubscriptions, showLabel = true, addFirst = addFirst, modifier = modifier)
-        }
         NavigationLayout.VerticalCorner -> VerticalToolbar(selected, select, onAdd, hasSubscriptions, side, modifier)
     }
 }
@@ -181,7 +171,6 @@ private fun HorizontalToolbar(
     onAdd: () -> Unit,
     hasSubscriptions: Boolean,
     showLabel: Boolean,
-    addFirst: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -200,7 +189,6 @@ private fun HorizontalToolbar(
         }
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (addFirst) addButton(Modifier.padding(end = RecurDimens.space3))
         HorizontalFloatingToolbar(
             expanded = true,
             modifier = Modifier.toolbarGlass(),
@@ -214,7 +202,7 @@ private fun HorizontalToolbar(
                 ToolbarDestination(tab, tab == selected, showLabel, TooltipAnchorPosition.Above, enabled) { onSelect(tab) }
             }
         }
-        if (!addFirst) addButton(Modifier.padding(start = RecurDimens.space3))
+        addButton(Modifier.padding(start = RecurDimens.space3))
     }
 }
 

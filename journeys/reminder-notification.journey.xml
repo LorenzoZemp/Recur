@@ -1,7 +1,7 @@
 <journey name="A renewal reminder arrives and opens its subscription">
    <description>
       Start state: renewal reminders on, and a subscription named "Reminder test" that is due today with its
-      reminder time a few minutes away (the README shows how to seed one), with Recur closed to the home screen.
+      reminder time a few minutes away (see CLAUDE.md for the seed command), with Recur closed to the home screen.
       Reminders are inexact, so the notification may take up to ten minutes after its time to arrive.
       Exactly one notification arrives, and tapping it opens that subscription.
    </description>

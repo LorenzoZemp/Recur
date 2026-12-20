@@ -9,10 +9,7 @@ enum class NavigationLayout {
     /** Phones and folded phones: the pill centred along the bottom. */
     Centered,
 
-    /** Wide and upright (an unfolded phone or tablet in portrait): the pill along the bottom, pushed into a corner. */
-    HorizontalCorner,
-
-    /** Wide and on its side: the pill stood on end in a bottom corner, icons only. */
+    /** Wide windows (tablets, unfolded phones in either orientation, and phones in landscape): the pill stood on end in a bottom corner, icons only. */
     VerticalCorner;
 
     val isWide: Boolean get() = this != Centered
@@ -21,12 +18,8 @@ enum class NavigationLayout {
         /** Windows at least this wide count as wide. Material's medium width class starts here. */
         val WideMinWidth = 600.dp
 
-        fun forWindow(width: Dp, height: Dp): NavigationLayout = when {
-            width < WideMinWidth -> Centered
-            // A square window keeps the labelled pill, since it has the room for it.
-            width > height -> VerticalCorner
-            else -> HorizontalCorner
-        }
+        fun forWindow(width: Dp): NavigationLayout =
+            if (width < WideMinWidth) Centered else VerticalCorner
     }
 }
 

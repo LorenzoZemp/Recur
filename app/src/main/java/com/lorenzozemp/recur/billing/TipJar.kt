@@ -189,7 +189,7 @@ class PlayTipJar(context: Context, private val scope: CoroutineScope) : TipJar {
         }
     }
 
-    private val Purchase.isBeer: Boolean get() = BEER_PRODUCT_ID in products
+    private val Purchase.isBeer: Boolean get() = productsList.any { it.productId == BEER_PRODUCT_ID }
 
     private companion object {
         /** Must match the one-time product created in Play Console. It can never be renamed there. */

@@ -1,6 +1,6 @@
 <journey name="Pill widget">
    <description>
-      Start state: the six sample subscriptions, and a Payments pill widget on the home screen with free space to its right (see "Widgets" in the README).
+      Start state: the six sample subscriptions, and a Payments pill widget on the home screen with free space to its right (see CLAUDE.md).
       The pill shows more as it gets wider, and its add button opens a new subscription.
    </description>
    <actions>

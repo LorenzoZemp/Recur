@@ -215,7 +215,10 @@
     <string name="editor_discard_confirm">Discard</string>
     <string name="editor_discard_keep">Keep editing</string>
     <string name="error_name_required">Enter a name.</string>
-    <string name="error_name_too_long">Names can contain up to %1$d characters.</string>
+    <plurals name="error_name_too_long">
+        <item quantity="one">Names can contain up to %1$d character.</item>
+        <item quantity="other">Names can contain up to %1$d characters.</item>
+    </plurals>
     <string name="error_invalid_price">Enter a valid amount using your region’s decimal separator.</string>
     <string name="error_price_out_of_range">Enter an amount between 0 and %1$s.</string>
     <string name="error_end_before_start">Choose an end date on or after the start date.</string>

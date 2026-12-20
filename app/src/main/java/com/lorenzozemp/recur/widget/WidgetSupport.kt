@@ -10,7 +10,6 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
-import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -262,11 +261,9 @@ private fun cutTypeface(context: Context, cut: Cut): Pair<Typeface, Boolean> {
  * Leaves room within this budget so multi-size widget updates stay under the limit.
  */
 internal fun calculateWidgetMemoryCapBytes(context: Context): Long {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val bounds = context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.bounds
-        if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
-            return 6L * bounds.width().toLong() * bounds.height().toLong()
-        }
+    val bounds = context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.bounds
+    if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
+        return 6L * bounds.width().toLong() * bounds.height().toLong()
     }
     val dm = context.resources.displayMetrics
     return 6L * dm.widthPixels.toLong() * dm.heightPixels.toLong()

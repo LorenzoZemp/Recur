@@ -6,7 +6,6 @@ import com.lorenzozemp.recur.R
 import com.lorenzozemp.recur.domain.PaymentFrequency
 import com.lorenzozemp.recur.domain.ReminderTime
 import com.lorenzozemp.recur.domain.RenewalReminderTiming
-import com.lorenzozemp.recur.domain.SubscriptionDraftError
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -78,15 +77,4 @@ val RenewalReminderTiming.titleRes: Int
         RenewalReminderTiming.OneDayBefore -> R.string.reminder_one_day_before
         RenewalReminderTiming.ThreeDaysBefore -> R.string.reminder_three_days_before
         RenewalReminderTiming.OneWeekBefore -> R.string.reminder_one_week_before
-    }
-
-@get:StringRes
-val SubscriptionDraftError.messageRes: Int
-    get() = when (this) {
-        SubscriptionDraftError.NameRequired -> R.string.error_name_required
-        SubscriptionDraftError.NameTooLong -> R.string.error_name_too_long
-        SubscriptionDraftError.InvalidPrice -> R.string.error_invalid_price
-        SubscriptionDraftError.PriceOutOfRange -> R.string.error_price_out_of_range
-        SubscriptionDraftError.InvalidEmoji -> R.string.error_invalid_emoji
-        SubscriptionDraftError.EndBeforeStart -> R.string.error_end_before_start
     }

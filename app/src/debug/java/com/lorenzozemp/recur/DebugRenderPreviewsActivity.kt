@@ -13,6 +13,7 @@ import android.view.PixelCopy
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.activity.ComponentActivity
+import androidx.core.graphics.createBitmap
 import androidx.glance.ExperimentalGlanceApi
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.composeForPreview
@@ -98,7 +99,7 @@ class DebugRenderPreviewsActivity : ComponentActivity() {
         // Long enough for layout and a couple of frames, including the drawn text pictures.
         delay(800)
         val location = IntArray(2).also { holder.getLocationInWindow(it) }
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height)
         val source = Rect(location[0], location[1], location[0] + width, location[1] + height)
         return suspendCancellableCoroutine { done ->
             PixelCopy.request(window, source, bitmap, { done.resume(bitmap) }, Handler(Looper.getMainLooper()))

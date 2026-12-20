@@ -1,7 +1,7 @@
 <journey name="Payments that have ended">
    <description>
       Start state: the six sample subscriptions plus the end date samples (seed with "--ez endDates true";
-      see the README), with the Home tab open. "Car loan" ended two months ago and "Course" has three
+      see CLAUDE.md), with the Home tab open. "Car loan" ended two months ago and "Course" has three
       weekly payments left.
       Ended payments leave the main list and the totals, and wait in a section that starts closed.
    </description>

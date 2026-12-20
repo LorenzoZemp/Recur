@@ -1,7 +1,7 @@
 <journey name="Widgets follow changes made in the app">
    <description>
       Start state: the six sample subscriptions with Currency on Auto, and a Payments widget on the home screen
-      (see "Widgets" in the README).
+      (see CLAUDE.md).
       A change made in Recur shows on the widget without doing anything to the widget itself.
    </description>
    <actions>

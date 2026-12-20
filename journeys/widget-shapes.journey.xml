@@ -1,6 +1,6 @@
 <journey name="Arch and Clover widgets">
    <description>
-      Start state: the six sample subscriptions, and an Arch widget and a Clover widget on the home screen (see "Widgets" in the README).
+      Start state: the six sample subscriptions, and an Arch widget and a Clover widget on the home screen (see CLAUDE.md).
       Both show this month's numbers inside a shape instead of a rounded rectangle.
    </description>
    <actions>

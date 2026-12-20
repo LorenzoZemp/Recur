@@ -164,9 +164,12 @@ class PaymentsWidget : GlanceAppWidget() {
         val colors = LocalWidgetColors.current
         val price = textPicture(context, data.money.format(payment.amount), 13f, Cut.Emphasis, cache = LocalTextPictureCache.current)
         // The price is never cut short; a long name gives way to it.
-        val nameWidth = (width - EmojiColumn - RowGap * 2 - price.width).coerceAtLeast(1.dp)
+        val nameWidth = (width - EmojiColumn - RowGap * 2 - ScrollbarClearance - price.width).coerceAtLeast(1.dp)
         Row(
-            modifier = GlanceModifier.fillMaxWidth().height(RowHeight).clickable(openSubscription(context, payment.subscriptionId)),
+            modifier = GlanceModifier.fillMaxWidth()
+                .height(RowHeight)
+                .clickable(openSubscription(context, payment.subscriptionId))
+                .padding(end = ScrollbarClearance),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Emoji(payment.emoji, 20.sp, GlanceModifier.width(EmojiColumn))
@@ -189,6 +192,8 @@ class PaymentsWidget : GlanceAppWidget() {
         val RowHeight = 44.dp
         val RowGap = 8.dp
         val EmojiColumn = 28.dp
+        /** Leaves room for the launcher's transient vertical scrollbar beside prices. */
+        val ScrollbarClearance = 12.dp
     }
 }
 

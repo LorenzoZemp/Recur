@@ -1,6 +1,6 @@
 <journey name="Payments widget">
    <description>
-      Start state: the six sample subscriptions, and a Payments widget on the home screen (see "Widgets" in the README for how to place one).
+      Start state: the six sample subscriptions, and a Payments widget on the home screen (see CLAUDE.md for how to place one).
       The widget shows what is left to pay this month, grows a list of upcoming payments when stretched wider, and opens Recur when tapped.
    </description>
    <actions>

@@ -1,6 +1,6 @@
 <journey name="Widgets with nothing added">
    <description>
-      Start state: an empty app, and a Payments widget, a Payments pill widget, an Arch widget and a Clover widget on the home screen (see "Widgets" in the README).
+      Start state: an empty app, and a Payments widget, a Payments pill widget, an Arch widget and a Clover widget on the home screen (see CLAUDE.md).
       With no subscriptions the widgets ask for one instead of showing a total.
    </description>
    <actions>

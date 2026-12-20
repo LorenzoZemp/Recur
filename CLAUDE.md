@@ -1,16 +1,16 @@
 # Recur for Android
 
-Native Kotlin + Jetpack Compose port of Recur for iPhone (`~/Developer/SubTrack`). Behaviour follows the iOS app (reference in `../ios-reference/`); the look follows the Recur Android design system (`../design-system/`, `../recur-android-design-system.html`). Architecture and layout are in the README.
+Native Kotlin + Jetpack Compose port of Recur for iPhone (`~/Developer/SubTrack`). Behaviour follows the iOS app (reference in `../ios-reference/`); the look follows the Recur Android design system (`../design-system/`, `../recur-android-design-system.html`).
 
 ## Verify
 
-Used by `/verify`. Commands for start states, foldables and widgets are in the README ("Checking it").
+Used by `/verify`.
 
 - **Gradle:** needs `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` (set in `.claude/settings.local.json` `env` if present, otherwise prefix the command). Unit tests: `./gradlew :app:testDebugUnitTest`.
 - **Package:** `com.lorenzozemp.recur`.
 - **Devices** (one at a time):
   - Phone: `Pixel_API_34`. Use it for every journey unless it names a foldable.
-  - Foldable / large screen: `Resizable_Experimental`, with `adb emu resize-display 1` for the unfolded size and `adb emu fold` / `unfold`.
+  - Foldable / large screen: `Resizable_Experimental`, with `adb emu resize-display 1` for the unfolded size, `adb emu fold` / `unfold`, and `adb shell settings put system user_rotation 1` (portrait) / `0` (landscape).
 - **Start states:** each journey's `<description>` names one. Empty app → `DebugSeedReceiver --ez clear true`; six samples → `DebugSeedReceiver`; end dates → `--ez endDates true`; reminder due → `--ei reminderInMinutes 4`; never asked about notifications → `adb shell pm clear com.lorenzozemp.recur`; never opened → `adb uninstall com.lorenzozemp.recur`, then install; widgets → `DebugPinWidgetReceiver --es widget <Payments|Pill|Arch|Clover|Calendar>`.
 - **Slow journey:** `reminder-notification` can take up to ten minutes (inexact alarms). Only run it when `reminders/` changed or at release level.
 - **Results:** `../journey-results-<YYYY-MM-DD>/` (add a suffix such as `-2` if today's folder exists).
@@ -27,7 +27,7 @@ Pick journeys by changed path (under `app/src/main/java/com/lorenzozemp/recur/`)
 | `ui/home/` | empty-home, sort-order, swipe-actions, ended-payments |
 | `ui/detail/` | delete-from-detail, ended-payments |
 | `ui/calendar/` | calendar, calendar-day |
-| `ui/spending/` | spending |
+| `ui/spending/` | spending, spending-swipe-actions |
 | `ui/settings/` | the settings journey for the changed row: appearance, currency, privacy, privacy-policy-link, reminders-switch, toolbar-side, tip-jar |
 | `ui/theme/` | appearance, plus theme screenshots of Home, Spending and Calendar |
 | `ui/paper/`, `ui/NavigationLayout.kt`, `ui/RecurApp.kt` | phone-landscape, foldable-portrait, foldable-landscape, fold-and-unfold, toolbar-side |

@@ -1,0 +1,18 @@
+<journey name="Swipe to delete, undo, and edit on Spending">
+   <description>
+      Start state: the six sample subscriptions.
+      Swiping a row left on Spending deletes it with an Undo and updates the yearly total; swiping right opens it for editing.
+   </description>
+   <actions>
+     <action>Tap the Spending tab in the bottom toolbar</action>
+     <action>Verify that Cost breakdown lists a row named "Spotify" and note the projected yearly total at the top</action>
+     <action>Swipe the "Spotify" row all the way to the left</action>
+     <action>Verify that "Spotify" is removed from Cost breakdown, the projected yearly total decreases, and a bottom snackbar reads "Spotify deleted" with an "Undo" action</action>
+     <action>Tap "Undo"</action>
+     <action>Verify that "Spotify" is back in Cost breakdown and the projected yearly total returns to its original value</action>
+     <action>Swipe the "Spotify" row all the way to the right</action>
+     <action>Verify that a sheet titled "Edit payment" opens with "Spotify" in its Name field</action>
+     <action>Tap the close button at the top left of the sheet</action>
+     <action>Verify that Spending is shown with "Spotify" still listed in Cost breakdown</action>
+   </actions>
+</journey>

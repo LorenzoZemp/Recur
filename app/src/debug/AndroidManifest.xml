@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application>
         <!-- Debug builds only: fills the app with sample subscriptions for screenshots. -->
         <receiver
             android:name=".DebugSeedReceiver"
-            android:exported="true" />
+            android:exported="true"
+            tools:ignore="ExportedReceiver" />
         <!-- Debug builds only: asks the launcher to place a widget, for checks and journeys. -->
         <receiver
             android:name=".DebugPinWidgetReceiver"
-            android:exported="true" />
+            android:exported="true"
+            tools:ignore="ExportedReceiver" />
         <!-- Debug builds only: draws the widget previews used as the picker's fallback pictures. -->
         <activity
             android:name=".DebugRenderPreviewsActivity"

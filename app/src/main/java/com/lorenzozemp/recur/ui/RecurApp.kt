@@ -161,9 +161,8 @@ fun RecurApp(viewModel: RecurViewModel) {
         LocalGlassState provides glass,
     ) {
         Box(Modifier.fillMaxSize()) {
-            // Phones keep the pill centred. Tablets, unfolded phones and landscape
-            // move it into a bottom corner, and stand it on end when on their side.
-            val layout = NavigationLayout.forWindow(windowSize.width, windowSize.height)
+            // Phones keep the pill centred. Wide windows stand it on end in a bottom corner.
+            val layout = NavigationLayout.forWindow(windowSize.width)
             val side = state.preferences.toolbarSide
             val upright = layout == NavigationLayout.VerticalCorner
             val onLeft = side == ToolbarSide.Left

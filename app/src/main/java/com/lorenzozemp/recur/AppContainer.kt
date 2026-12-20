@@ -77,7 +77,8 @@ class AppContainer(context: Context) {
 class RecurApplication : Application(), Configuration.Provider {
     val container: AppContainer by lazy { AppContainer(this) }
 
-    override fun getWorkManagerConfiguration(): Configuration = Configuration.Builder().build()
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().build()
 
     override fun onCreate() {
         super.onCreate()

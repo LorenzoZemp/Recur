@@ -2,7 +2,6 @@ package com.lorenzozemp.recur.ui
 
 import androidx.compose.ui.unit.dp
 import com.lorenzozemp.recur.ui.NavigationLayout.Centered
-import com.lorenzozemp.recur.ui.NavigationLayout.HorizontalCorner
 import com.lorenzozemp.recur.ui.NavigationLayout.VerticalCorner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,22 +11,18 @@ import org.junit.Test
 /** Which toolbar a window gets, and when the content has to step aside for it. */
 class NavigationLayoutTest {
     @Test fun phonesAndFoldedPhonesKeepTheCentredPill() {
-        assertEquals(Centered, NavigationLayout.forWindow(412.dp, 892.dp))
-        assertEquals(Centered, NavigationLayout.forWindow(599.dp, 400.dp))
+        assertEquals(Centered, NavigationLayout.forWindow(412.dp))
+        assertEquals(Centered, NavigationLayout.forWindow(599.dp))
     }
 
-    @Test fun wideUprightWindowsGetThePillInACorner() {
-        assertEquals(HorizontalCorner, NavigationLayout.forWindow(600.dp, 900.dp))
-        assertEquals(HorizontalCorner, NavigationLayout.forWindow(704.dp, 880.dp))
-        // Exactly square still has room for the labelled pill.
-        assertEquals(HorizontalCorner, NavigationLayout.forWindow(800.dp, 800.dp))
-    }
-
-    @Test fun wideWindowsOnTheirSideGetTheUprightPill() {
-        assertEquals(VerticalCorner, NavigationLayout.forWindow(880.dp, 612.dp))
-        assertEquals(VerticalCorner, NavigationLayout.forWindow(872.dp, 800.dp))
+    @Test fun wideWindowsGetTheUprightPillInBothOrientations() {
+        assertEquals(VerticalCorner, NavigationLayout.forWindow(600.dp))
+        assertEquals(VerticalCorner, NavigationLayout.forWindow(704.dp))
+        assertEquals(VerticalCorner, NavigationLayout.forWindow(800.dp))
+        assertEquals(VerticalCorner, NavigationLayout.forWindow(880.dp))
+        assertEquals(VerticalCorner, NavigationLayout.forWindow(872.dp))
         // A regular phone turned sideways.
-        assertEquals(VerticalCorner, NavigationLayout.forWindow(915.dp, 412.dp))
+        assertEquals(VerticalCorner, NavigationLayout.forWindow(915.dp))
     }
 
     @Test fun contentStaysCentredWhenTheToolbarFitsInTheMargin() {

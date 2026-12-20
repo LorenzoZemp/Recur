@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -86,7 +87,6 @@ import com.lorenzozemp.recur.domain.SubscriptionDraftError
 import com.lorenzozemp.recur.ui.DateFormats
 import com.lorenzozemp.recur.ui.EditorState
 import com.lorenzozemp.recur.ui.RecurUiState
-import com.lorenzozemp.recur.ui.messageRes
 import com.lorenzozemp.recur.ui.paper.BackdropDefaults
 import com.lorenzozemp.recur.ui.paper.BlurBehindWindow
 import com.lorenzozemp.recur.ui.paper.EmojiHero
@@ -331,15 +331,22 @@ private fun Modifier.fadingTopEdge(scroll: ScrollState) = this
 private fun ErrorFor(error: SubscriptionDraftError?, locale: Locale, maxPrice: Double) {
     if (error == null) return
     val text = when (error) {
-        SubscriptionDraftError.NameTooLong -> stringResource(error.messageRes, SubscriptionDraft.MAX_NAME_LENGTH)
+        SubscriptionDraftError.NameRequired -> stringResource(R.string.error_name_required)
+        SubscriptionDraftError.NameTooLong -> pluralStringResource(
+            R.plurals.error_name_too_long,
+            SubscriptionDraft.MAX_NAME_LENGTH,
+            SubscriptionDraft.MAX_NAME_LENGTH,
+        )
+        SubscriptionDraftError.InvalidPrice -> stringResource(R.string.error_invalid_price)
         // The limit depends on the currency, and is written the way the region groups its digits.
         SubscriptionDraftError.PriceOutOfRange -> {
             val formattedMax = remember(locale, maxPrice) {
                 NumberFormat.getIntegerInstance(locale).format(maxPrice)
             }
-            stringResource(error.messageRes, formattedMax)
+            stringResource(R.string.error_price_out_of_range, formattedMax)
         }
-        else -> stringResource(error.messageRes)
+        SubscriptionDraftError.InvalidEmoji -> stringResource(R.string.error_invalid_emoji)
+        SubscriptionDraftError.EndBeforeStart -> stringResource(R.string.error_end_before_start)
     }
     ValidationMessage(text)
 }

@@ -14,7 +14,7 @@ android {
         applicationId = "com.lorenzozemp.recur"
         minSdk = 34
         targetSdk = 37
-        versionCode = 5
+        versionCode = 6
         versionName = "1.0.0"
     }
 
@@ -77,7 +77,7 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.android.billing.ktx)
     implementation(libs.kotlinx.coroutines.android)
-    implementation("androidx.work:work-runtime-ktx:2.7.1")
+    implementation(libs.androidx.work.runtime.ktx)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

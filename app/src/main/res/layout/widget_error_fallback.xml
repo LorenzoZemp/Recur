@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- RemoteViews widget fallback layout, not an Activity layout. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_error_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/paper_surface"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="16dp"
+    tools:ignore="Overdraw">
 
     <TextView
         android:id="@+id/widget_error_title"
