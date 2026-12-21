@@ -24,7 +24,7 @@ import java.time.LocalTime
  * is that many minutes away, for checking notifications, or
  * `--ez endDates true` to add a loan that has ended and a course with three
  * weekly payments left, or `--ez showcase true` for a fuller, more varied
- * list (rent, bills and subscriptions) used for Play Store screenshots.
+ * list (rent, bills and subscriptions) used for README screenshots.
  */
 class DebugSeedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

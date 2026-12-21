@@ -1,7 +1,6 @@
 package com.lorenzozemp.recur.ui
 
 import androidx.lifecycle.SavedStateHandle
-import com.lorenzozemp.recur.billing.TipEvent
 import com.lorenzozemp.recur.data.SubscriptionRepository
 import com.lorenzozemp.recur.data.UserPreferences
 import com.lorenzozemp.recur.domain.PaymentFrequency
@@ -37,7 +36,6 @@ class RecurViewModelTest {
     private val preferences = FakePreferences()
     private val environment = FakeEnvironment(today)
     private val reminders = RecordingReminders()
-    private val tipJar = FakeTipJar()
     private val savedState = SavedStateHandle()
 
     // Unconfined runs each launched step immediately, so a test reads state
@@ -46,7 +44,7 @@ class RecurViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel(handle: SavedStateHandle = savedState) =
-        RecurViewModel(repository, preferences, environment, reminders, tipJar, handle)
+        RecurViewModel(repository, preferences, environment, reminders, handle)
 
     private fun RecurViewModel.editor() = (state.value.sheet as SheetState.Editor).editor
 
@@ -386,7 +384,7 @@ class RecurViewModelTest {
             override suspend fun save(subscription: Subscription) = Unit
             override suspend fun delete(id: UUID) = Unit
         }
-        val viewModel = RecurViewModel(coldRepository, preferences, environment, reminders, tipJar, savedState)
+        val viewModel = RecurViewModel(coldRepository, preferences, environment, reminders, savedState)
 
         viewModel.openFromReminder(subscription.id)
         assertFalse(viewModel.state.value.isLoaded)
@@ -418,24 +416,6 @@ class RecurViewModelTest {
         assertNull(viewModel.state.value.issue)
         assertEquals(1, reminders.clearedDelivered)
         assertEquals(1, environment.refreshCount)
-        assertEquals(1, tipJar.refreshCount)
         assertEquals(RecordingReminders.Call(emptyList(), false), reminders.calls.last())
-    }
-
-    // --- Tip jar ---
-
-    @Test fun aBoughtBeerIsThankedOnceWithAHaptic() = runTest {
-        val viewModel = viewModel()
-        val messages = mutableListOf<TipEvent>()
-        val feedback = mutableListOf<RecurFeedback>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.tipMessages.collect(messages::add) }
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.feedback.collect(feedback::add) }
-
-        tipJar.events.emit(TipEvent.Pending)
-        tipJar.events.emit(TipEvent.Thanks)
-
-        assertEquals(listOf(TipEvent.Pending, TipEvent.Thanks), messages)
-        // Only a finished payment earns the haptic; a pending one hasn't been paid yet.
-        assertEquals(listOf(RecurFeedback.Confirm), feedback)
     }
 }

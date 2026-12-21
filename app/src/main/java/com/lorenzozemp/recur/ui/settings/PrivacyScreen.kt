@@ -39,7 +39,6 @@ private val details = listOf(
     PrivacyDetail(R.drawable.ic_visibility_off, R.string.privacy_design_title, R.string.privacy_design_body),
     PrivacyDetail(R.drawable.ic_notifications, R.string.privacy_reminders_title, R.string.privacy_reminders_body),
     PrivacyDetail(R.drawable.ic_cloud_off, R.string.privacy_backup_title, R.string.privacy_backup_body),
-    PrivacyDetail(R.drawable.ic_sports_bar, R.string.privacy_tips_title, R.string.privacy_tips_body),
     PrivacyDetail(R.drawable.ic_delete, R.string.privacy_delete_title, R.string.privacy_delete_body),
 )
 

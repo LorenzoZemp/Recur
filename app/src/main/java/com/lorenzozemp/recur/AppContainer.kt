@@ -7,8 +7,6 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.work.Configuration
-import com.lorenzozemp.recur.billing.PlayTipJar
-import com.lorenzozemp.recur.billing.TipJar
 import com.lorenzozemp.recur.data.DataStorePreferencesStore
 import com.lorenzozemp.recur.data.EnvironmentSource
 import com.lorenzozemp.recur.data.PreferencesStore
@@ -24,9 +22,7 @@ import com.lorenzozemp.recur.reminders.SystemReminderNotifier
 import com.lorenzozemp.recur.reminders.ReminderScheduling
 import com.lorenzozemp.recur.ui.RecurViewModel
 import com.lorenzozemp.recur.widget.RecurWidgets
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
 
 /**
  * The app's long-lived objects, created once and handed to whoever needs
@@ -54,10 +50,6 @@ class AppContainer(context: Context) {
     }
     val reminders: ReminderScheduling get() = reminderScheduler
 
-    // Lives as long as the app, so a purchase finishing after Settings closes is still consumed.
-    private val appScope: CoroutineScope = MainScope()
-    val tipJar: TipJar by lazy { PlayTipJar(this.context, appScope) }
-
     val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {
         initializer {
             RecurViewModel(
@@ -65,7 +57,6 @@ class AppContainer(context: Context) {
                 preferences = preferences,
                 environmentSource = environment,
                 reminders = reminders,
-                tipJar = tipJar,
                 savedState = createSavedStateHandle(),
                 computeDispatcher = Dispatchers.Default,
                 ioDispatcher = Dispatchers.IO,

@@ -28,11 +28,10 @@ Pick journeys by changed path (under `app/src/main/java/com/lorenzozemp/recur/`)
 | `ui/detail/` | delete-from-detail, ended-payments |
 | `ui/calendar/` | calendar, calendar-day |
 | `ui/spending/` | spending, spending-swipe-actions |
-| `ui/settings/` | the settings journey for the changed row: appearance, currency, privacy, privacy-policy-link, reminders-switch, toolbar-side, tip-jar |
+| `ui/settings/` | the settings journey for the changed row: appearance, currency, privacy, privacy-policy-link, reminders-switch, toolbar-side |
 | `ui/theme/` | appearance, plus theme screenshots of Home, Spending and Calendar |
 | `ui/paper/`, `ui/NavigationLayout.kt`, `ui/RecurApp.kt` | phone-landscape, foldable-portrait, foldable-landscape, fold-and-unfold, toolbar-side |
 | `widget/` | widget-* for the changed widget, plus widget-follows-app |
 | `reminders/` | reminders-switch, reminders-denied, reminder-notification |
-| `billing/` | tip-jar |
 | `domain/`, `data/` | unit tests, plus the journeys for the screens that show the changed value (e.g. billing dates → add-and-edit-subscription, end-date, calendar, spending) |
 | `app/src/debug/` only | build and unit tests; no journeys |

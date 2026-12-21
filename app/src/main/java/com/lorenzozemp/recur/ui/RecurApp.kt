@@ -80,7 +80,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lorenzozemp.recur.R
-import com.lorenzozemp.recur.billing.TipEvent
 import com.lorenzozemp.recur.data.ToolbarSide
 import com.lorenzozemp.recur.ui.calendar.CalendarActions
 import com.lorenzozemp.recur.ui.calendar.CalendarScreen
@@ -140,7 +139,7 @@ fun RecurApp(viewModel: RecurViewModel) {
         if (state.isEmpty && tab.needsSubscriptions) tab = RecurTab.Home
     }
 
-    AppEvents(snackbars, viewModel)
+    AppEvents(viewModel)
     UndoSnackbar(snackbars, viewModel)
 
     val selectTab: (RecurTab) -> Unit = {
@@ -414,7 +413,6 @@ private fun SettingsDestination(
                         onCurrency = viewModel::setCurrencyCode,
                         onReminders = viewModel::setRemindersEnabled,
                         onDismissSystemSettingsOffer = viewModel::dismissSystemSettingsOffer,
-                        onBuyBeer = viewModel::buyBeer,
                         onOpenPrivacy = {
                             exitDirection = if (isRtl) -1f else 1f
                             currentOnShowPrivacy(true)
@@ -490,33 +488,18 @@ private fun SettingsDestination(
 /** The share of the Privacy transition the back swipe drives; the rest plays on release. */
 private const val PrivacyHeldShare = 0.6f
 
-/** Plays haptics and shows tip snackbars from the view model in a single effect. */
+/** Plays haptics from the view model. */
 @Composable
-private fun AppEvents(snackbars: SnackbarHostState, viewModel: RecurViewModel) {
+private fun AppEvents(viewModel: RecurViewModel) {
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
-    val currentSnackbars by rememberUpdatedState(snackbars)
-    val thanks by rememberUpdatedState(stringResource(R.string.tip_thanks))
-    val pending by rememberUpdatedState(stringResource(R.string.tip_pending))
     LaunchedEffect(viewModel) {
-        launch {
-            viewModel.feedback.collect { feedback ->
-                haptics.performHapticFeedback(
-                    when (feedback) {
-                        RecurFeedback.Confirm -> HapticFeedbackType.Confirm
-                        RecurFeedback.Reject -> HapticFeedbackType.Reject
-                    }
-                )
-            }
-        }
-        launch {
-            viewModel.tipMessages.collect { tip ->
-                currentSnackbars.showSnackbar(
-                    when (tip) {
-                        TipEvent.Thanks -> thanks
-                        TipEvent.Pending -> pending
-                    }
-                )
-            }
+        viewModel.feedback.collect { feedback ->
+            haptics.performHapticFeedback(
+                when (feedback) {
+                    RecurFeedback.Confirm -> HapticFeedbackType.Confirm
+                    RecurFeedback.Reject -> HapticFeedbackType.Reject
+                }
+            )
         }
     }
 }

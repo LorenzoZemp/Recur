@@ -35,7 +35,7 @@ jobs:
       - name: Lint
         run: ./gradlew :app:lintDebug
 
-      # The same shrunk build the Play Store gets, minus signing. A missing
+      # The same shrunk release build shipped as an APK, minus signing. A missing
       # keep rule once made this crash on launch while debug builds were fine.
       - name: Release build
         run: ./gradlew :app:assembleRelease
