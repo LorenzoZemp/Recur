@@ -35,7 +35,7 @@
   </picture>
 </p>
 
-The Android version of [Recur for iPhone](https://github.com/LorenzoZemp/SubTrack), rebuilt natively in Kotlin and Jetpack Compose on Material 3 Expressive. Free, open source, and distributed directly as a signed APK on GitHub with no Google Play dependencies.
+Recur - a calm and private app for keeping track of your recurring payments, built natively in Kotlin and Jetpack Compose on Material 3 Expressive. Free, open source, and distributed directly as a signed APK on GitHub with no Google Play dependencies.
 
 ## Install
 
