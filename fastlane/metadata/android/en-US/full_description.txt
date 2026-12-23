@@ -1,0 +1,24 @@
+Recur is a calm, private recurring payment tracker for Android. It is free and open source, with no accounts, ads, analytics or Google Play Services.
+
+<b>Payments</b>
+Track subscriptions, rent, loans, utilities and other recurring bills on weekly, fortnightly, monthly, quarterly, half-yearly and yearly schedules. See what is still due by the end of the month, swipe rows to edit or delete with Undo, set optional end dates, and keep finished schedules in a collapsible Ended section.
+
+<b>Spending</b>
+See your projected yearly, monthly and daily cost alongside each payment's share of total spending. Future-dated payments stay separate until they begin.
+
+<b>Calendar</b>
+View every scheduled payment for the month, as a full monthly grid or a compact dot overview.
+
+<b>Home-screen widgets</b>
+Five widgets: Payments, Payments pill, Arch, Clover and Calendar, with light and dark picker previews.
+
+<b>Payment reminders</b>
+Optional local notifications, set per payment.
+
+<b>Currencies</b>
+Follow your device region or pick from 24 built-in currencies.
+
+<b>Private and offline</b>
+All data stays on your device. No accounts, no servers, no tracking.
+
+Requires Android 14 or later.
