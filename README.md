@@ -35,7 +35,7 @@
   </picture>
 </p>
 
-Recur - a calm and private app for keeping track of your recurring payments, built natively in Kotlin and Jetpack Compose on Material 3 Expressive. Free, open source, and distributed directly as a signed APK on GitHub with no Google Play dependencies.
+Recur - a calm and private recurring payment tracker, built natively in Kotlin and Jetpack Compose on Material 3 Expressive. Free, open source under the GNU General Public License v3.0, and distributed directly as a signed APK on GitHub with no Google Play dependencies.
 
 ## Install
 
@@ -223,10 +223,13 @@ app/src/main/java/com/lorenzozemp/recur/
   widget/      Home-screen widgets built with Jetpack Glance
 app/src/test/         Unit tests and fakes
 docs/screenshots/     Phone and foldable screenshots (light and dark)
+fastlane/             Store listing metadata for F-Droid
 journeys/             Plain-language journeys run with Android CLI
 licenses/             Font licence (Google Sans Flex)
 ```
 
-## Licenses
+## License
 
-Recur uses Google Sans Flex under the SIL Open Font License (`licenses/GoogleSansFlex-OFL.txt`).
+Recur is licensed under the GNU General Public License v3.0. See [`LICENSE`](LICENSE).
+
+The bundled Google Sans Flex font stays under the SIL Open Font License (`licenses/GoogleSansFlex-OFL.txt`).
