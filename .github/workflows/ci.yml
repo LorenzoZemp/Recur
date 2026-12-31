@@ -29,6 +29,9 @@ jobs:
       # Caches Gradle's downloads between runs so later runs are quicker.
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Check dependency lockfiles are tracked
+        run: git ls-files --error-unmatch settings-gradle.lockfile buildscript-gradle.lockfile app/buildscript-gradle.lockfile app/gradle.lockfile
+
       - name: Enforce dependency locks
         run: ./gradlew --console=plain :verifyLocks --no-configuration-cache
 
