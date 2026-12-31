@@ -54,3 +54,16 @@ jobs:
           name: reports
           path: app/build/reports/
           retention-days: 7
+
+      - name: Render Compose previews
+        if: github.event_name == 'pull_request'
+        run: ./gradlew :app:testDebugUnitTest -PrenderPreviews
+
+      - name: Upload Compose previews
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-previews
+          path: app/build/previews/*.png
+          if-no-files-found: ignore
+          retention-days: 3
