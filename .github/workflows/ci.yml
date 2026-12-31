@@ -30,27 +30,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Enforce dependency locks
-        run: |
-          git ls-files --error-unmatch app/gradle.lockfile
-          # Gradle's dependency report can print FAILED and still exit successfully.
-          set -o pipefail
-          ./gradlew :dependencies :app:dependencies --no-configuration-cache | tee "$RUNNER_TEMP/dependencies.txt"
-          if grep -E ' FAILED$' "$RUNNER_TEMP/dependencies.txt"; then
-            echo "::error::Dependency resolution failed under strict locking. Check the lockfiles and dependency report."
-            exit 1
-          fi
-          git diff --exit-code
+        run: ./gradlew --console=plain :verifyLocks --no-configuration-cache
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest
+        run: ./gradlew --console=plain :app:testDebugUnitTest
 
       - name: Lint
-        run: ./gradlew :app:lintDebug
+        run: ./gradlew --console=plain :app:lintDebug
 
       # The same shrunk release build shipped as an APK, minus signing. A missing
       # keep rule once made this crash on launch while debug builds were fine.
       - name: Release build
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew --console=plain :app:assembleRelease
 
       # Kept for a week so a failure can be read without rerunning it.
       - name: Upload reports
