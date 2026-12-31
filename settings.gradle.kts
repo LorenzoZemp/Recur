@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Recur"
 include(":app")
+include(":qaModule")
