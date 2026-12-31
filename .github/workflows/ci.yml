@@ -55,6 +55,14 @@ jobs:
           path: app/build/reports/
           retention-days: 7
 
+      # Robolectric downloads its Android runtime into ~/.m2, outside Gradle's caches.
+      - name: Cache Robolectric runtime
+        if: github.event_name == 'pull_request'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2
+          key: robolectric-m2-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Render Compose previews
         if: github.event_name == 'pull_request'
         run: ./gradlew :app:testDebugUnitTest -PrenderPreviews

@@ -89,13 +89,16 @@ dependencies {
     "testDebugRuntimeOnly"(libs.androidx.espresso.core)
 }
 
-val renderPreviews = providers.gradleProperty("renderPreviews").isPresent
+// Present with no value (-PrenderPreviews) or "true" turns rendering on; "false" leaves it off.
+val renderPreviews = providers.gradleProperty("renderPreviews").orNull in listOf("", "true")
 android.testOptions.unitTests.isIncludeAndroidResources = renderPreviews
 
 tasks.withType<Test>().configureEach {
     if (renderPreviews && name == "testDebugUnitTest") {
         filter.includeTestsMatching("com.lorenzozemp.recur.RenderPreviewsTest")
         systemProperty("roborazzi.test.record", "true")
+        // Pin the timezone so previews that show dates or times render the same everywhere.
+        systemProperty("user.timezone", "UTC")
         outputs.upToDateWhen { false }
     } else {
         exclude("**/RenderPreviewsTest.class")
