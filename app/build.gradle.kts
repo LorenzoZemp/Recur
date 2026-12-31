@@ -79,5 +79,6 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
+    testImplementation("org.apache.commons:commons-lang3:3.16.0")
     testImplementation(libs.kotlinx.coroutines.test)
 }
