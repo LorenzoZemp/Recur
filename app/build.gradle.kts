@@ -63,6 +63,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.haze)
     implementation(libs.haze.blur)
@@ -80,4 +81,26 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    "testDebugImplementation"(libs.roborazzi.core)
+    "testDebugImplementation"(libs.robolectric)
+    "testDebugImplementation"(libs.roborazzi.compose)
+    "testDebugImplementation"(libs.preview.scanner)
+    // Roborazzi brings Espresso 3.5.1, which calls InputManager.getInstance() on API 37.
+    "testDebugRuntimeOnly"(libs.androidx.espresso.core)
+}
+
+// Present with no value (-PrenderPreviews) or "true" turns rendering on; "false" leaves it off.
+val renderPreviews = providers.gradleProperty("renderPreviews").orNull in listOf("", "true")
+android.testOptions.unitTests.isIncludeAndroidResources = renderPreviews
+
+tasks.withType<Test>().configureEach {
+    if (renderPreviews && name == "testDebugUnitTest") {
+        filter.includeTestsMatching("com.lorenzozemp.recur.RenderPreviewsTest")
+        systemProperty("roborazzi.test.record", "true")
+        // Pin the timezone so previews that show dates or times render the same everywhere.
+        systemProperty("user.timezone", "UTC")
+        outputs.upToDateWhen { false }
+    } else {
+        exclude("**/RenderPreviewsTest.class")
+    }
 }
